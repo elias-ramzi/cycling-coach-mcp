@@ -1,0 +1,157 @@
+/* Semaine & Aliments — the styles of views/week.js and views/foods.js.
+   Injected by those modules as a <link> (index.html and app.css are not ours
+   to edit). Classes are prefixed week- / foods-; every token carries a
+   fallback, so a token rename elsewhere degrades instead of breaking.
+   Deliberately unlayered: these rules must win over app.css's base layer
+   whatever that file does, and every selector here is prefixed, so nothing
+   leaks onto the views this file does not own. */
+
+/* ---- Semaine ---------------------------------------------------------- */
+
+.week-view { display: grid; gap: var(--space-4, 1rem); align-content: start; }
+
+/* One tap back to the current week, shown only when another week is open. */
+.week-nav { display: flex; justify-content: center; }
+.week-nav .link-button {
+  background: var(--accent-soft, #e4f0e9);
+  color: var(--accent, #1f6b4a);
+  border-radius: 999px;
+  padding-inline: var(--space-4, 1rem);
+  text-decoration: none;
+}
+
+/* The chart's headline: the week is judged on this number, so it leads. */
+.week-headline { font-size: 0.9375rem; color: var(--ink-2, #61665b); }
+.week-headline strong {
+  font-family: var(--display, ui-rounded, system-ui, sans-serif);
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink, #1c2019);
+}
+
+/* Seven columns on one baseline; each day's target is its own line, because
+   targets differ by day type. Rows below the track have reserved heights so
+   the figures line up across columns without subgrid. */
+.week-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.week-chart > li { display: grid; min-inline-size: 0; }
+
+.week-col {
+  display: grid;
+  grid-template-rows: auto auto auto auto;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1, 0.25rem);
+  inline-size: 100%;
+  block-size: 100%;
+  background: none;
+  border-radius: var(--radius-s, 10px);
+  padding: var(--space-1, 0.25rem) 2px var(--space-2, 0.5rem);
+  text-align: center;
+  font-weight: 450;
+  color: inherit;
+}
+@media (hover: hover) { .week-col:hover { background: var(--sunken, #f1f0ea); } }
+
+.week-col-track {
+  position: relative;
+  inline-size: 100%;
+  block-size: 7rem;
+  border-block-end: 1px solid var(--line, #e6e4db);
+}
+.week-col-bar {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 20%;
+  max-inline-size: 3rem;
+  margin-inline: auto;
+  block-size: var(--h, 0%);
+  min-block-size: 3px;
+  background: var(--kcal, #cf5f27);
+  border-radius: 4px 4px 0 0;
+}
+.week-col-target {
+  position: absolute;
+  inset-block-end: var(--at, 0%);
+  inset-inline: 4%;
+  block-size: 2px;
+  border-radius: 1px;
+  background: color-mix(in oklab, var(--ink, #1c2019) 55%, transparent);
+}
+
+.week-col-day {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  line-height: 1.25;
+  min-block-size: 2.5em;
+}
+.week-col.today .week-col-day { color: var(--accent, #1f6b4a); font-weight: 700; }
+.week-col.empty .week-col-day { color: var(--ink-2, #61665b); font-weight: 450; }
+
+.week-col-figures { display: grid; justify-items: center; line-height: 1.3; min-block-size: 2.6em; }
+.week-col-value { font-size: 0.8125rem; font-weight: 650; }
+.week-col.empty .week-col-value { color: var(--ink-2, #61665b); font-weight: 450; }
+.week-col-delta { font-size: 0.6875rem; color: var(--ink-2, #61665b); min-block-size: 1.3em; }
+
+/* Secondary, and repeated in each column's aria-label: the first thing to go
+   when a phone screen gets narrow. */
+.week-col-type {
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  color: var(--ink-2, #61665b);
+  min-block-size: 2.4em;
+  overflow-wrap: anywhere;
+}
+@media (width < 30rem) { .week-col-type { display: none; } }
+
+/* The legend's sample must look exactly like the line it explains. */
+.week-target-sample {
+  display: inline-block;
+  inline-size: 0.9rem;
+  block-size: 2px;
+  border-radius: 1px;
+  background: color-mix(in oklab, var(--ink, #1c2019) 55%, transparent);
+}
+
+/* Averages against target: the value, the target, and the signed difference
+   per day — the direction is carried by the sign, never by color alone. */
+.week-stats { display: grid; gap: var(--space-3, 0.75rem); }
+.week-stat { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2, 0.5rem); }
+.week-stat dt { font-size: 0.875rem; font-weight: 550; }
+.week-stat dd { display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-1, 0.25rem); text-align: end; }
+.week-stat dd strong { font-weight: 650; }
+.week-delta { font-size: 0.8125rem; color: var(--ink-2, #61665b); white-space: nowrap; }
+
+.week-weight { gap: var(--space-3, 0.75rem); }
+.week-weight-now strong {
+  font-family: var(--display, ui-rounded, system-ui, sans-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.week-trend strong { font-weight: 650; }
+/* Decorative: the sentence beside it carries the meaning for screen readers. */
+.week-spark { display: block; inline-size: 100%; block-size: auto; color: var(--ink, #1c2019); }
+
+/* ---- Aliments --------------------------------------------------------- */
+
+/* Shown only while a search is running: how many matches, for what. */
+.foods-count { font-size: 0.8125rem; margin-block-end: calc(var(--space-3, 0.75rem) * -1); }
+
+/* Letter heads while browsing the whole base; search results keep the
+   server's relevance order and get no heads. */
+.foods-letter {
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  margin-block-start: var(--space-1, 0.25rem);
+  border-block-start: 1px solid var(--line, #e6e4db);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--ink-2, #61665b);
+}
+.foods-letter:first-child { border-block-start: 0; margin-block-start: 0; }
+
+/* A search that misses offers the way out: create the food on the spot. */
+.foods-empty { display: grid; gap: var(--space-2, 0.5rem); justify-items: start; padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem); }
+.foods-empty .link-button { padding-inline-start: 0; }
