@@ -1,9 +1,12 @@
-// Jour: what is left today, and the four meals. Adding starts from a meal.
+// Jour: what is left today, and the four meals. Adding starts from a meal:
+// one tap on a usual meal or a frequent food (the chips inside the meal in
+// progress), or the add panel from the button at the bottom of each card.
 import {
-  DAY_TYPES, SLOTS, api, dateLabel, el, field, fullDate, icon, kcal, num0, num1, numberInput, numberOf, openForm,
-  parseIso, problem, slotLabel, slotPhrase, slotSelect, toast, todayIso, weighButton,
+  DAY_TYPES, SLOTS, api, dateLabel, el, field, foodName, fullDate, grams, icon, kcal, num0, num1,
+  numberInput, numberOf, openForm, parseIso, problem, slotLabel, slotPhrase, slotSelect, toast,
+  todayIso, weighButton,
 } from "../ui.js";
-import { logSavedMeal, openAdd } from "../add.js";
+import { ensureStyles, logQuickFood, logSavedMeal, openAdd, recentlyLogged } from "../add.js";
 
 const MACROS = [
   ["protein_g", "Protéines"],
@@ -13,8 +16,15 @@ const MACROS = [
 const HARD_DAYS = ["big_session", "race", "race_eve"];
 
 export async function renderToday(root, { state, refresh }) {
+  ensureStyles();
   const date = state.date;
-  const [day, meals, goal] = await Promise.all([api("day_summary", { date_str: date }), api("list_meals"), api("get_goal")]);
+  const [day, meals, goal, recent] = await Promise.all([
+    api("day_summary", { date_str: date }),
+    api("list_meals"),
+    api("get_goal"),
+    // The same call the add panel makes: the day page offers those foods as chips.
+    api("recent_foods", { until: date }),
+  ]);
   if (date !== state.date) return; // stepped to another day while this one loaded
   if (!day.ok) {
     root.replaceChildren(el("p", { class: "note warn" }, day.error));
@@ -27,10 +37,12 @@ export async function renderToday(root, { state, refresh }) {
   document.getElementById("day-sub").textContent = near
     ? [fullDate(date), type === "rest" ? null : typeLabel].filter(Boolean).join(" · ")
     : typeLabel;
+  const isToday = date === todayIso();
   root.className = "columns";
   root.replaceChildren(
     summaryCard(day, type, refresh),
-    el("div", { class: "main-column" }, SLOTS.map(([slot]) => mealCard(day, slot, meals.ok ? meals.meals : [], refresh))),
+    el("div", { class: "main-column" }, SLOTS.map(([slot]) =>
+      mealCard(day, slot, meals.ok ? meals.meals : [], recent.ok ? recent.foods : [], refresh, isToday))),
     weightCard(goal),
   );
 }
@@ -53,7 +65,8 @@ function summaryCard(day, type, refresh) {
     el("div", { class: `macro${over ? " over" : ""}`, dataset: { macro: "kcal" } },
       el("p", { class: "hero" }, el("strong", { class: "num" }, num0(Math.abs(remaining.kcal))), over ? " kcal au-dessus" : " kcal restantes"),
       meter("Calories", totals.kcal, targets.kcal),
-      el("p", { class: "muted num" }, `${num0(totals.kcal)} / ${num0(targets.kcal)} kcal`),
+      // Consumed and target named, so the two numbers cannot be swapped in reading.
+      el("p", { class: "muted num" }, `${num0(totals.kcal)} mangées · objectif ${num0(targets.kcal)} kcal`),
     ),
     el("div", { class: "macros" }, MACROS.map(([key, label]) => {
       // Protein and fibre are floors, not ceilings: past the target is done, not over.
@@ -167,38 +180,93 @@ function working({ working: w, inputs }) {
 
 // ---- the meals --------------------------------------------------------------
 
-function mealCard(day, slot, savedMeals, refresh) {
+/** The meal in progress today: the slot of the latest entry, else the hour. */
+function currentSlot(day) {
+  let latest = null;
+  for (const slot of day.slots ?? []) {
+    const entries = [...(slot.entries ?? []), ...(slot.meals ?? []).flatMap((meal) => meal.entries)];
+    for (const entry of entries) {
+      if (!latest || entry.id > latest.id) latest = entry;
+    }
+  }
+  if (latest) return latest.slot;
+  const hour = new Date().getHours();
+  return hour < 11 ? "breakfast" : hour < 15 ? "lunch" : hour < 18 ? "snack" : "dinner";
+}
+
+function mealCard(day, slot, savedMeals, recentFoods, refresh, isToday) {
   const data = day.slots.find((s) => s.slot === slot);
-  const card = el("section", { class: `card meal${data ? "" : " empty"}`, "aria-label": slotLabel(slot) },
+  // The quick chips live only in the meal in progress, only on today: a chip
+  // inside a card cannot land in the wrong meal.
+  const current = isToday && slot === currentSlot(day);
+  const card = el("section", {
+    class: `card meal${data ? "" : " empty"}${current ? " today-current" : ""}`,
+    "aria-label": slotLabel(slot),
+  },
     el("header", {},
       el("h2", {}, slotLabel(slot)),
+      current ? el("span", { class: "today-now muted" }, "en ce moment") : "",
       data ? el("span", { class: "num" }, kcal(data.totals.kcal)) : "",
-      el("button", { type: "button", class: "icon-button add", "aria-label": `Ajouter ${slotPhrase(slot)}`, onclick: () => openAdd(slot) }, icon("plus")),
     ),
   );
+  if (data) {
+    const rows = [];
+    for (const meal of data.meals ?? []) {
+      rows.push(el("li", {}, el("button", { type: "button", class: "entry group", onclick: () => editGroup(meal, slot, refresh) },
+        el("span", {}, meal.meal_name), el("span", { class: "muted" }, "Modifier"))));
+      rows.push(...meal.entries.map((entry) => entryRow(entry, refresh)));
+    }
+    rows.push(...(data.entries ?? []).map((entry) => entryRow(entry, refresh)));
+    card.append(el("ul", { class: "entries", role: "list" }, rows));
+  }
+  const quick = [];
   if (!data) {
     // The usual meal, one tap away, only while its slot is still empty.
-    const usual = savedMeals.filter((meal) => meal.default_for_slot === slot).slice(0, 2);
-    if (usual.length) {
-      card.append(el("div", { class: "row" }, usual.map((meal) =>
-        el("button", {
-          type: "button",
-          class: "usual",
-          "aria-label": `Ajouter ${meal.name} ${slotPhrase(slot)}, ${kcal(meal.totals.kcal)}`,
-          onclick: (event) => { event.currentTarget.disabled = true; logSavedMeal(meal, slot); },
-        }, icon("plus"), meal.name, el("span", { class: "muted num" }, kcal(meal.totals.kcal))))));
-    }
-    return card;
+    quick.push(...savedMeals
+      .filter((meal) => meal.default_for_slot === slot)
+      .slice(0, 2)
+      .map((meal) => usualChip(meal, slot)));
   }
-  const rows = [];
-  for (const meal of data.meals ?? []) {
-    rows.push(el("li", {}, el("button", { type: "button", class: "entry group", onclick: () => editGroup(meal, slot, refresh) },
-      el("span", {}, meal.meal_name), el("span", { class: "muted" }, "Modifier"))));
-    rows.push(...meal.entries.map((entry) => entryRow(entry, refresh)));
+  if (current) {
+    // A repeated food is one tap: the amount is the last one eaten, from the server.
+    quick.push(...recentFoods.slice(0, 4).map((food) => foodChip(food, slot)));
   }
-  rows.push(...(data.entries ?? []).map((entry) => entryRow(entry, refresh)));
-  card.append(el("ul", { class: "entries", role: "list" }, rows));
+  if (quick.length) {
+    card.append(el("div", { class: "today-quick", role: "group", "aria-label": `Ajout rapide ${slotPhrase(slot)}` },
+      el("p", { class: "today-quick-label muted" }, "Ajout rapide"),
+      ...quick));
+  }
+  // The whole width is the button: one clear target, where the thumb reaches.
+  card.append(el("button", { type: "button", class: "today-add", onclick: () => openAdd(slot) },
+    icon("plus"), `Ajouter ${slotPhrase(slot)}`));
   return card;
+}
+
+function usualChip(meal, slot) {
+  return el("button", {
+    type: "button",
+    class: "usual",
+    "aria-label": `Ajouter ${meal.name} ${slotPhrase(slot)}, ${kcal(meal.totals.kcal)}`,
+    onclick: async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      if (!(await logSavedMeal(meal, slot))) button.disabled = false;
+    },
+  }, icon("plus"), meal.name, el("span", { class: "muted num" }, kcal(meal.totals.kcal)));
+}
+
+function foodChip(food, slot) {
+  const amount = food.last_grams ?? food.default_portion_g ?? 100;
+  return el("button", {
+    type: "button",
+    class: "today-chip",
+    "aria-label": `Ajouter ${foodName(food)}, ${grams(amount)} ${slotPhrase(slot)}`,
+    onclick: async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      if (!(await logQuickFood(food, amount, slot))) button.disabled = false;
+    },
+  }, icon("plus"), el("span", {}, foodName(food)), el("span", { class: "num" }, grams(amount)));
 }
 
 function entryRow(entry, refresh) {
@@ -208,7 +276,9 @@ function entryRow(entry, refresh) {
     entry.is_estimate ? "estimation" : null,
     entry.note,
   ].filter(Boolean).join(" · ");
-  return el("li", {}, el("button", { type: "button", class: "entry", onclick: () => editEntry(entry, refresh) },
+  // A just-logged entry flashes once, so the log says where it landed.
+  const fresh = recentlyLogged.has(entry.id) ? " today-new" : "";
+  return el("li", {}, el("button", { type: "button", class: `entry${fresh}`, onclick: () => editEntry(entry, refresh) },
     el("span", {}, entry.label, el("span", { class: "muted num" }, detail)),
     el("span", { class: "num" }, `${entry.is_estimate ? "≈ " : ""}${num0(entry.kcal)}`),
   ));

@@ -2,6 +2,10 @@
 // Opened from a meal on the day page, so the meal is already chosen. Nothing is
 // written until the button at the bottom, and every number shown comes from
 // `estimate_items` on the server: the page never adds food up.
+//
+// This module also owns the day page's one-tap logging (logQuickFood,
+// logSavedMeal) and injects the logging loop's own stylesheet (ensureStyles),
+// because index.html and app.css are shared with the other views.
 import {
   announce, api, el, field, foodName, grams, hideToast, icon, kcal, num0, numberInput, numberOf, openForm, problem,
   slotPhrase, slotSelect, toast, toastLogged, wireValidation,
@@ -24,8 +28,41 @@ const $ = (id) => document.getElementById(id);
 const slot = () => $("add-slot").value;
 const positive = (value) => Number.isFinite(value) && value > 0;
 
+/** Ids of the entries the last log created, so the day page can flash them. */
+export const recentlyLogged = new Set();
+
+function markLogged(entries) {
+  recentlyLogged.clear();
+  for (const entry of entries ?? []) {
+    if (entry?.id != null) recentlyLogged.add(entry.id);
+  }
+  // Long after, a re-render must not flash entries nobody just logged.
+  setTimeout(() => recentlyLogged.clear(), 60_000);
+}
+
+// ---- the stylesheet ----------------------------------------------------------
+
+let stylesRequested = false;
+/**
+ * Inject the logging loop's stylesheet once. A <link> built here rather than a
+ * line in index.html: that file is shared with the other views, and the CSP
+ * allows a same-origin stylesheet but no inline style. The href is resolved
+ * against the app's own stylesheet, so a --root-path deployment keeps working.
+ */
+export function ensureStyles() {
+  if (stylesRequested || document.getElementById("today-log-css")) return;
+  stylesRequested = true;
+  const link = document.createElement("link");
+  link.id = "today-log-css";
+  link.rel = "stylesheet";
+  const shared = document.querySelector('link[rel="stylesheet"]');
+  link.href = new URL("js/views/today.css", shared ? shared.href : document.baseURI).href;
+  document.head.appendChild(link);
+}
+
 export function initAdd(context) {
   app = context;
+  ensureStyles();
   $("add-dialog").querySelector('[data-slot="meal"]').append(
     Object.assign(slotSelect("add-slot", "breakfast"), { ariaLabel: "Repas" }),
   );
@@ -40,9 +77,19 @@ export function initAdd(context) {
     timer = setTimeout(drawList, 150);
   });
   // Keyboard path: type, Enter takes the first result, type the grams, Enter
-  // comes back here, and Enter on the empty field logs the plate.
+  // comes back here, and Enter on the empty field logs the plate. ArrowDown
+  // walks into the results and back.
   search.addEventListener("keydown", async (event) => {
-    if (event.key !== "Enter" || event.isComposing) return;
+    if (event.isComposing) return;
+    if (event.key === "ArrowDown") {
+      const first = $("add-list").querySelector("[data-pick]");
+      if (first) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    if (event.key !== "Enter") return;
     event.preventDefault();
     clearTimeout(timer);
     if (!search.value.trim()) {
@@ -52,17 +99,33 @@ export function initAdd(context) {
     await drawList();
     $("add-list").querySelector("[data-pick]")?.click();
   });
+  // Arrows move between the options; Escape is left to the dialog, which closes.
+  $("add-list").addEventListener("keydown", (event) => {
+    const option = event.target.closest?.("[data-pick]");
+    if (!option || event.isComposing) return;
+    const options = [...$("add-list").querySelectorAll("[data-pick]")];
+    const index = options.indexOf(option);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      (options[index + 1] ?? options[0]).focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (index <= 0) search.focus();
+      else options[index - 1].focus();
+    }
+  });
 }
 
 export async function openAdd(forSlot) {
   $("add-slot").value = forSlot;
   $("add-search").value = "";
-  $("add-list").replaceChildren();
   hideToast();
   $("add-dialog").showModal();
   // A touch keyboard would cover the very list this opens on.
   if (matchMedia("(pointer: fine)").matches) $("add-search").focus();
   else $("add-title").focus();
+  // Something shows while the base loads, so an empty list is not read as "no foods".
+  $("add-list").replaceChildren(el("p", { class: "muted add-loading" }, "Chargement…"));
   await loadBase();
   drawPlate();
   await drawList();
@@ -238,6 +301,8 @@ const amountsValid = (line) =>
 function drawPlate() {
   const box = $("add-plate");
   box.hidden = !lines.length;
+  // The return key says what it will do: search while picking, done once the plate exists.
+  $("add-search").setAttribute("enterkeyhint", lines.length ? "done" : "search");
   if (!lines.length) {
     box.replaceChildren();
     return;
@@ -246,8 +311,9 @@ function drawPlate() {
   box.replaceChildren(
     el("ul", { class: "plate-lines", role: "list" }, lines.map(lineRow)),
     el("p", { class: "plate-total num", "aria-live": "polite" }),
-    el("div", { class: "plate-actions" },
-      savable ? el("button", { type: "button", class: "link-button", onclick: saveAsMeal }, "Garder comme repas") : "",
+    el("div", { class: "plate-actions add-plate-actions" },
+      savable ? el("button", { type: "button", class: "link-button add-save", onclick: saveAsMeal }, "Garder comme repas") : "",
+      // The one prominent action of the panel, full width at the thumb's height.
       el("button", { type: "button", class: "primary", dataset: { log: "" }, onclick: logPlate }, `Ajouter ${slotPhrase(slot())}`),
     ),
   );
@@ -255,7 +321,10 @@ function drawPlate() {
 }
 
 function amountInput(value, label, onChange, step) {
-  const input = el("input", { type: "text", inputmode: "decimal", value: String(value).replace(".", ","), "aria-label": label, autocomplete: "off" });
+  const input = el("input", {
+    type: "text", inputmode: "decimal", value: String(value).replace(".", ","),
+    "aria-label": label, autocomplete: "off", enterkeyhint: "next",
+  });
   const set = (next) => {
     onChange(next);
     const valid = next === 0 ? input.dataset.zero === "ok" : positive(next);
@@ -370,14 +439,20 @@ async function updatePreview() {
     if (result.ok) infos[index].textContent = kcal(result.totals.kcal) + known(result.totals, "protein_g", "g prot.");
   });
   const after = whole.remaining_after;
+  const macros = `${known(whole.totals, "protein_g", "g prot.")}${known(whole.totals, "fiber_g", "g fibres")}`;
+  // What is left after this plate is the decision; the plate's own total is the detail.
+  const proteinLeft = after && after.protein_g > 0 && !whole.totals.protein_g_missing_entries
+    ? ` et ${num0(after.protein_g)} g de protéines`
+    : "";
   total.replaceChildren(
-    el("strong", {}, kcal(whole.totals.kcal)),
-    known(whole.totals, "protein_g", "g prot.") + known(whole.totals, "fiber_g", "g fibres"),
-    after
-      ? el("span", { class: "after" }, after.kcal >= 0
-          ? `Il restera ${kcal(after.kcal)}${after.protein_g > 0 && !whole.totals.protein_g_missing_entries ? ` et ${num0(after.protein_g)} g de protéines` : ""}`
-          : `${kcal(-after.kcal)} au-dessus de l'objectif`)
-      : "",
+    el("strong", {}, after
+      ? after.kcal >= 0
+        ? `Il restera ${kcal(after.kcal)}${proteinLeft}`
+        : `${kcal(-after.kcal)} au-dessus de l'objectif`
+      : kcal(whole.totals.kcal)),
+    el("span", { class: "muted add-plate-detail" }, after
+      ? `Assiette : ${kcal(whole.totals.kcal)}${macros}`
+      : macros.replace(/^ · /, "")),
   );
   preview = whole;
   return whole;
@@ -419,6 +494,7 @@ async function logPlate() {
   // What was refused stays on the plate, to fix and send again.
   lines = failed;
   if (entries.length) {
+    markLogged(entries);
     toastLogged(`${name} ${slotPhrase(slot())}${failed.length ? "" : ` · ${kcal(estimate.totals.kcal)}`}`, entries);
     app.refresh();
   }
@@ -456,8 +532,30 @@ function saveAsMeal() {
 /** One tap from the day page: log a saved meal as it stands. */
 export async function logSavedMeal(meal, forSlot) {
   const result = await api("log_meal", { meal: meal.id, log_date: app.state.date, slot: forSlot });
-  if (!result.ok) return toast(result.error);
+  if (!result.ok) {
+    toast(result.error);
+    return false;
+  }
+  markLogged(result.entries);
   toastLogged(`${meal.name} ${slotPhrase(forSlot)} · ${kcal(result.totals.kcal)}`, result.entries);
-  return app.refresh();
+  await app.refresh();
+  return true;
 }
 
+/** One tap from the day page: log a frequent food at the amount last eaten. */
+export async function logQuickFood(food, amount, forSlot) {
+  const result = await api("log_food", {
+    entries: [{ ingredient: food.id, grams: amount }],
+    log_date: app.state.date,
+    slot: forSlot,
+  });
+  const refusal = problem(result);
+  if (refusal) {
+    toast(refusal);
+    return false;
+  }
+  markLogged(result.entries);
+  toastLogged(`${foodName(food)} ${slotPhrase(forSlot)}`, result.entries);
+  await app.refresh();
+  return true;
+}
