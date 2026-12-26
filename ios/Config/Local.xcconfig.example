@@ -1,0 +1,11 @@
+// Local overrides — copy this file to Local.xcconfig (same folder) and fill
+// in your own values. Local.xcconfig is gitignored; never commit it.
+// `make doctor` writes it automatically when it can detect your Apple
+// Development certificate.
+//
+// Never put https:// URLs in an .xcconfig: // starts a comment there.
+
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+
+// Optional: override the bundle identifier for your own builds.
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.Cuisine

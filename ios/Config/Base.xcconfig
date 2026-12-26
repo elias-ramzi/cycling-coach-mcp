@@ -1,0 +1,12 @@
+// Shared build settings for the Cuisine iOS app.
+// Local overrides (team ID, bundle id) live in Local.xcconfig, which is
+// gitignored and written by scripts/build_ios.py. Never put https:// URLs
+// in an .xcconfig: // starts a comment there.
+
+DEVELOPMENT_TEAM =
+PRODUCT_BUNDLE_IDENTIFIER = org.cyclingcoach.Cuisine
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
+
+
+#include? "Local.xcconfig"
