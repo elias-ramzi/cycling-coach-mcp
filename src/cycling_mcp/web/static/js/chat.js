@@ -1,6 +1,6 @@
 // The coach chat: one conversation per day, streamed from /chat as server-sent events.
 // Model output is rendered from a small markdown subset into text nodes only.
-import { el, icon, todayIso, onDialogOpen } from "./ui.js";
+import { announce, el, icon, onDialogOpen, toast, todayIso } from "./ui.js";
 
 const TOOL_LABELS = {
   day_summary: "lit la journée",
@@ -82,6 +82,8 @@ export function initChat({ state, refresh }) {
   const input = document.getElementById("chat-input");
   const send = form.querySelector("button[type=submit]");
   const reset = document.querySelector("[data-chat-reset]");
+  const mic = document.getElementById("chat-mic");
+  const speakButton = document.getElementById("chat-speak");
   // The chat follows the calendar day, not the day shown: "what can I eat
   // tonight" is always about today.
   let day = todayIso();
@@ -104,6 +106,8 @@ export function initChat({ state, refresh }) {
 
   const updateSend = () => {
     send.disabled = busy || !input.value.trim();
+    // One thing at a time: no dictating over the coach's answer.
+    if (mic) mic.disabled = busy;
   };
 
   // field-sizing grows the textarea by itself where it exists; elsewhere, measure.
@@ -210,6 +214,124 @@ export function initChat({ state, refresh }) {
     ask(input.value);
   });
 
+  // ---- voice mode: dictate to the coach, and hear its answers ----
+  // Web Speech API only — no network of ours, no dependency. Chrome and
+  // Safari provide the recognizer, every modern browser speechSynthesis;
+  // where a piece is missing its button stays hidden and the chat works
+  // exactly as before.
+  const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+  const synth = window.speechSynthesis;
+  let recognition = null;
+  let speakOn = localStorage.getItem("cuisine.chat.speak") === "1";
+
+  if (Recognition && mic) {
+    mic.hidden = false;
+    mic.addEventListener("click", () => (recognition ? recognition.stop() : startDictation()));
+  }
+  if (synth && speakButton) {
+    speakButton.hidden = false;
+    speakButton.setAttribute("aria-pressed", String(speakOn));
+    speakButton.classList.toggle("chat-on", speakOn);
+    speakButton.addEventListener("click", () => {
+      speakOn = !speakOn;
+      localStorage.setItem("cuisine.chat.speak", speakOn ? "1" : "0");
+      speakButton.setAttribute("aria-pressed", String(speakOn));
+      speakButton.classList.toggle("chat-on", speakOn);
+      if (!speakOn) synth.cancel();
+      announce(speakOn ? "Lecture des réponses activée." : "Lecture des réponses désactivée.");
+    });
+  }
+
+  // Closing the sheet ends the voice mode with it: no mic left running and
+  // no voice talking to an empty room.
+  dialog.addEventListener("close", () => {
+    if (recognition) {
+      recognition.abort();
+      recognition = null;
+      setListening(false);
+    }
+    synth?.cancel();
+  });
+
+  function setListening(on) {
+    dialog.classList.toggle("chat-listening", on);
+    if (!mic) return;
+    mic.setAttribute("aria-pressed", String(on));
+    mic.setAttribute("aria-label", on ? "Arrêter la dictée" : "Dicter un message");
+    announce(on ? "Dictée en cours, parlez." : "");
+  }
+
+  function startDictation() {
+    if (busy || !Recognition) return;
+    const rec = new Recognition();
+    recognition = rec;
+    rec.lang = "fr-FR";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (event) => {
+      let interim = "";
+      let heard = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) heard += result[0].transcript;
+        else interim += result[0].transcript;
+      }
+      if (heard.trim()) {
+        // Voice mode is hands-free: the heard sentence shows in the field,
+        // then goes to the coach as if it had been typed.
+        input.value = heard.trim();
+        autosize();
+        rec.stop();
+        ask(input.value);
+      } else {
+        // Interim words appear live, so a misheard word can be seen and the
+        // dictée stopped before anything is sent.
+        input.value = interim;
+        autosize();
+        updateSend();
+      }
+    };
+    rec.onerror = (event) => {
+      const message = {
+        "not-allowed": "Micro refusé : autorisez-le dans les réglages du navigateur.",
+        "service-not-allowed": "La dictée est bloquée par le navigateur.",
+        "no-speech": "Je n'ai rien entendu. Réessayez.",
+        network: "La dictée a besoin du réseau.",
+        "audio-capture": "Aucun micro trouvé.",
+      }[event.error];
+      if (message) toast(message);
+      rec.stop();
+    };
+    rec.onend = () => {
+      if (recognition === rec) recognition = null;
+      setListening(false);
+      updateSend();
+    };
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      recognition = null;
+      toast("La dictée n'a pas pu démarrer.");
+    }
+  }
+
+  /** Read a finished answer aloud: its rendered text, without the tool chips. */
+  function speakAnswer(node) {
+    if (!synth) return;
+    synth.cancel();
+    const body = node.querySelector(".chat-body")?.cloneNode(true);
+    if (!body) return;
+    body.querySelector(".chat-tools")?.remove();
+    const text = (body.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (!text) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "fr-FR";
+    const french = synth.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("fr"));
+    if (french) utterance.voice = french;
+    synth.speak(utterance);
+  }
+
   /** Ask again as one gesture: drop the failed exchange — from the log and
    * from storage — and resend it. `node` is the answer's element; its previous
    * sibling is the question, found at click time because at render time the
@@ -232,6 +354,8 @@ export function initChat({ state, refresh }) {
   async function ask(text) {
     text = text.trim();
     if (!text || busy) return;
+    // A new question interrupts any answer still being read aloud.
+    window.speechSynthesis?.cancel();
     // Captured now: if the calendar day rolls over mid-stream, the answer
     // still belongs to the day it was asked on.
     const convo = conversation;
@@ -298,7 +422,11 @@ export function initChat({ state, refresh }) {
       // Re-render the answer whole: caret and thinking dots come down, and an
       // error block gains its retry button. The node may be gone if the day
       // rolled over mid-stream; then there is nothing left to re-render.
-      if (replyNode.isConnected) replyNode.replaceWith(renderMessage(reply, base + 1));
+      if (replyNode.isConnected) {
+        const whole = renderMessage(reply, base + 1);
+        replyNode.replaceWith(whole);
+        if (speakOn && reply.text && !reply.error) speakAnswer(whole);
+      }
       scrollToEnd();
       if (wrote) refresh();
     }
