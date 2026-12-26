@@ -1,0 +1,196 @@
+/* The coach chat's own styles. Injected by js/chat.js as a <link> in the head,
+   so index.html and app.css stay untouched; every new class is prefixed
+   chat-. Tokens fall back to Cuisine's current values, so the chat keeps its
+   look while the global tokens are reworked in another change. All rules are
+   scoped to #coach-dialog or to chat- classes, which exist nowhere else. */
+
+#coach-dialog {
+  --chat-ink: var(--ink, light-dark(#1c2019, #eceee8));
+  --chat-ink-2: var(--ink-2, light-dark(#61665b, #a3a89c));
+  --chat-line: var(--line, light-dark(#e6e4db, #30342d));
+  --chat-sunken: var(--sunken, light-dark(#f1f0ea, #282b26));
+  --chat-surface: var(--surface, light-dark(#ffffff, #1e211d));
+  --chat-accent: var(--accent, light-dark(#1f6b4a, #86cfa8));
+  --chat-accent-soft: var(--accent-soft, light-dark(#e4f0e9, #24382d));
+  --chat-danger: var(--danger, light-dark(#b3261e, #f2b0ab));
+  --chat-notice: var(--notice, light-dark(#fbf0dc, #3a2f1b));
+  --chat-radius: var(--radius, 18px);
+  --chat-radius-s: var(--radius-s, 10px);
+  --chat-space-1: var(--space-1, 0.25rem);
+  --chat-space-2: var(--space-2, 0.5rem);
+  --chat-space-3: var(--space-3, 0.75rem);
+  --chat-space-4: var(--space-4, 1rem);
+  --chat-tap: var(--tap, 44px);
+}
+
+/* ---- message hierarchy: you, the coach, its tool activity ---- */
+
+#coach-dialog .msg { gap: var(--chat-space-2); }
+
+/* You: a filled bubble on the trailing side, with the messaging-app corner. */
+#coach-dialog .msg.user {
+  background: var(--chat-accent-soft);
+  border-end-end-radius: var(--chat-radius-s);
+}
+
+/* The coach answers in plain text on the background; one identity row marks
+   where each of its answers starts. */
+.chat-who {
+  display: flex;
+  align-items: center;
+  gap: var(--chat-space-2);
+  color: var(--chat-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.chat-who .icon { inline-size: 1rem; block-size: 1rem; color: var(--chat-accent); }
+
+.chat-body { display: grid; gap: var(--chat-space-2); min-inline-size: 0; }
+
+/* Tool activity stays subordinate to the answer: small pills above it, each
+   with a shape mark (dot, ✓, ✕) so state never rests on colour alone. */
+.chat-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--chat-space-1) var(--chat-space-2);
+  justify-self: start;
+}
+.chat-tool { gap: var(--chat-space-1); }
+.chat-tool-mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  font-size: 0.6875rem;
+  line-height: 1;
+}
+.chat-tool-pending .chat-tool-mark::before {
+  content: "";
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: currentColor;
+  animation: chat-wave 1.2s ease-in-out infinite;
+}
+.chat-tool-done .chat-tool-mark { color: var(--chat-accent); }
+.chat-tool-fail .chat-tool-mark { color: var(--chat-danger); }
+
+/* ---- the wait: thinking dots, then a caret while the answer arrives ---- */
+
+.chat-thinking {
+  display: flex;
+  align-items: center;
+  gap: var(--chat-space-2);
+  padding-block: var(--chat-space-1);
+  color: var(--chat-ink-2);
+}
+.chat-dots { display: inline-flex; align-items: center; gap: 4px; block-size: 1rem; }
+.chat-dots span {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: chat-wave 1.2s ease-in-out infinite;
+}
+.chat-dots span:nth-child(2) { animation-delay: 0.15s; }
+.chat-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes chat-wave {
+  0%, 60%, 100% { opacity: 0.25; }
+  30% { opacity: 1; }
+}
+
+.chat-streaming > :last-child::after {
+  content: "";
+  display: inline-block;
+  inline-size: 2px;
+  block-size: 1em;
+  margin-inline-start: 3px;
+  vertical-align: -0.15em;
+  background: currentColor;
+  animation: chat-caret 1.1s step-end infinite;
+}
+@keyframes chat-caret { 50% { opacity: 0; } }
+
+/* The send button breathes while the coach works, so a disabled button reads
+   as "busy", not as "broken". */
+#coach-dialog.chat-busy .chat-form button[type="submit"] .icon {
+  animation: chat-wave 1.4s ease-in-out infinite;
+}
+
+/* ---- error and empty states ---- */
+
+.chat-error {
+  display: grid;
+  gap: var(--chat-space-2);
+  justify-items: start;
+  background: var(--chat-notice);
+  border-radius: var(--chat-radius-s);
+  padding: var(--chat-space-3) var(--chat-space-4);
+  font-size: 0.9375rem;
+}
+.chat-error-hint { color: var(--chat-ink-2); font-size: 0.875rem; }
+.chat-retry {
+  background: var(--chat-surface);
+  box-shadow: inset 0 0 0 1px var(--chat-line);
+  color: var(--chat-accent);
+  font-weight: 600;
+  padding-inline: var(--chat-space-4);
+}
+@media (hover: hover) {
+  .chat-retry:hover:not(:disabled) { background: var(--chat-sunken); }
+}
+
+.chat-welcome {
+  display: grid;
+  gap: var(--chat-space-3);
+  justify-items: start;
+  padding-block: var(--chat-space-2);
+}
+.chat-welcome-text { max-inline-size: 32rem; }
+.chat-suggestions { display: flex; flex-wrap: wrap; gap: var(--chat-space-2); }
+.chat-suggestion {
+  min-block-size: var(--chat-tap);
+  padding: var(--chat-space-2) var(--chat-space-4);
+  border-radius: 999px;
+  background: var(--chat-surface);
+  box-shadow: inset 0 0 0 1px var(--chat-line);
+  color: var(--chat-ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-align: start;
+}
+@media (hover: hover) {
+  .chat-suggestion:hover:not(:disabled) { background: var(--chat-sunken); }
+}
+
+/* A wide markdown table scrolls inside its own box, not the whole message. */
+.chat-table { overflow-x: auto; overscroll-behavior-x: contain; max-inline-size: 100%; }
+
+/* ---- the input bar, on a phone keyboard ---- */
+
+/* js/chat.js measures the keyboard through visualViewport and hands its
+   height over as --chat-kb: a phone keyboard shrinks the visual viewport,
+   not the layout one the sheet is positioned in. Only the phone layout is
+   bottom-anchored; the wide panel keeps app.css's placement. The 3rem matches
+   dialog.sheet's block-size in app.css. */
+@media (width < 56rem) {
+  #coach-dialog {
+    margin-block-end: var(--chat-kb, 0px);
+    block-size: calc(100dvh - 3rem - var(--chat-kb, 0px));
+  }
+}
+
+/* ---- motion: one gentle entrance, and nothing that moves under reduce ---- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-new { animation: chat-in 200ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+  @keyframes chat-in { from { opacity: 0; translate: 0 8px; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-dots span,
+  .chat-tool-pending .chat-tool-mark::before,
+  .chat-streaming > :last-child::after,
+  #coach-dialog.chat-busy .chat-form button[type="submit"] .icon { animation: none; }
+}
