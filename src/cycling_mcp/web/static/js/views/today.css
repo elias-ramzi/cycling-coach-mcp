@@ -1,0 +1,111 @@
+/* Cuisine — the daily logging loop: the Jour view's one-tap adds and the add
+   panel's plate. Injected as a <link> by ensureStyles() in js/add.js, because
+   index.html and app.css are shared with the other views and the CSP forbids
+   inline styles. Everything here sits in the `today-log` layer, declared after
+   app.css's layers, so these rules win over the shared ones without editing
+   them. New classes are prefixed today- (day page) or add- (add panel).
+   Tokens are read as var(--token, fallback): the global token sheet belongs to
+   another session, and the fallbacks are app.css's current values. */
+
+@layer today-log {
+  /* ---- the day page ------------------------------------------------------ */
+
+  /* The meal in progress says so, quietly, next to its name. */
+  .today-now {
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  /* One-tap chips: a usual meal, or a frequent food at its last amount.
+     44 px tall like every control, and spaced so neighbours are not mis-tapped. */
+  .today-quick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+    margin-block-start: var(--space-2, 0.5rem);
+  }
+  .today-quick-label {
+    flex-basis: 100%;
+    font-size: 0.8125rem;
+  }
+  .today-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+    min-block-size: var(--tap, 44px);
+    padding: var(--space-2, 0.5rem) var(--space-4, 1rem);
+    border-radius: 999px;
+    background: var(--accent-soft, #e4f0e9);
+    color: var(--accent, #1f6b4a);
+    font-weight: 550;
+    text-align: start;
+  }
+  .today-chip .num {
+    color: var(--ink-2, #61665b);
+    font-weight: 450;
+  }
+  .today-chip .icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+  @media (hover: hover) {
+    .today-chip:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--accent-soft, #e4f0e9), var(--accent, #1f6b4a) 14%);
+    }
+  }
+
+  /* The add button spans the card: one clear target per meal, at the bottom
+     of the card where one thumb reaches it. */
+  .today-add {
+    inline-size: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2, 0.5rem);
+    margin-block-start: var(--space-2, 0.5rem);
+    background: var(--sunken, #f1f0ea);
+    color: var(--ink, #1c2019);
+  }
+  @media (hover: hover) {
+    .today-add:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--sunken, #f1f0ea), var(--ink, #1c2019) 7%);
+    }
+  }
+
+  /* A just-logged entry flashes once, so the log shows where it landed.
+     Motion is decoration here, never the only carrier of the information. */
+  @media (prefers-reduced-motion: no-preference) {
+    .today-new {
+      animation: today-log-flash 1.8s ease-out 1;
+    }
+    @keyframes today-log-flash {
+      from { background: var(--accent-soft, #e4f0e9); }
+      to { background: transparent; }
+    }
+  }
+
+  /* ---- the add panel ------------------------------------------------------ */
+
+  /* Shown while the food base loads, so an empty list is not read as "no foods". */
+  .add-loading {
+    padding-block: var(--space-3, 0.75rem);
+  }
+
+  /* The plate's footer: what is left after the plate comes first, and the one
+     prominent action is full width at the bottom, in the thumb's zone. */
+  .add-plate-actions {
+    display: grid;
+    gap: var(--space-2, 0.5rem);
+    justify-items: stretch;
+  }
+  .add-plate-actions .primary {
+    inline-size: 100%;
+  }
+  .add-plate-actions .add-save {
+    justify-self: start;
+  }
+  .add-plate-detail {
+    display: block;
+  }
+}
