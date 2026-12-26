@@ -14,18 +14,20 @@ cycling-coach-web --lan        # the home network too, behind a token (URL + QR 
 
 | View | |
 |---|---|
-| **Jour** | What is left today (kcal, protein, fibre) and the four meals. Each meal has a **+** that opens the add panel already set to that meal; an empty meal offers the saved meal you keep for it, in one tap. Tap an entry to change or delete it, or a logged meal's name to move or delete it whole. |
-| **Semaine** | The daily averages against target (days with nothing logged are left out, not counted as zero), each day's calories against its target, the weight and its trend. |
-| **Aliments** | The food base and saved meals: add, edit, delete. A food that a logged day or a saved meal uses cannot be deleted, and the refusal says so. |
-| **Coach** | A chat from every screen: "what can I eat tonight?", "I had a croissant", "plan my dinner". It follows the [nutrition skill](../.agents/skills/nutrition/SKILL.md) and calls the tools itself, so what it logs shows up on the page. |
+| **Jour** | What is left today (kcal, protein, fibre) and the four meals, with the remaining kcal as the one hero number ("155 mangées · objectif 2 200 kcal"). Each meal card ends with a full-width **Ajouter** button (thumb zone on a phone) that opens the add panel already set to that meal; the meal in progress also offers **Ajout rapide** chips — your recent foods at the amount you last ate, plus the saved meal you keep for an empty slot — each logging in one tap with *Annuler*. Tap an entry to change or delete it, or a logged meal's name to move or delete it whole. |
+| **Semaine** | The week judged on its average: each macro as value / target with the signed difference per day, empty days excluded and said so ("Sur les 5 jours notés — 2 jours vides exclus"), a seven-column chart of each day's calories against **its own** target line, and the weight trend (7-day mean against the goal rate) with a sparkline. |
+| **Aliments** | The food base and saved meals behind **one search** over both: browsing groups by letter, searching keeps relevance order, Enter opens the top match, a miss offers **Créer « … »** prefilled. Add, edit, delete; a food that a logged day or a saved meal uses cannot be deleted, and the refusal names it. |
+| **Coach** | A chat from every screen (the button sits in each view's header): "what can I eat tonight?", "I had a croissant", "plan my dinner" — or one tap on a suggestion chip. Thinking dots, tool-activity chips and a streaming caret show progress; a failed exchange offers **Réessayer** (withheld when a write already succeeded, so nothing logs twice). It follows the [nutrition skill](../.agents/skills/nutrition/SKILL.md) and calls the tools itself, so what it logs shows up on the page. |
 
 **The add panel** lists saved meals, the foods you log most (with the amount you last ate) and the
 rest of the base, with one search over all of it. Picking something puts it on the plate, where you
-adjust the grams and see what would remain; nothing is logged until the button at the bottom. So
-previewing a dinner and logging one are the same gesture. Food outside the base goes in as a free
-estimate (marked ≈, never priced) or becomes a new food on the spot. Several foods together can be
-kept as a saved meal. From the keyboard: type, Enter to take the first result, the grams, Enter,
-then Enter on the empty search to log.
+adjust the grams and see what would remain; nothing is logged until the button at the bottom. The
+plate footer leads with the decision — **"Il restera X kcal…"** — and the log button is full-width
+above the safe area. So previewing a dinner and logging one are the same gesture. Food outside the
+base goes in as a free estimate (marked ≈, never priced) or becomes a new food on the spot. Several
+foods together can be kept as a saved meal. From the keyboard: type, Enter to take the first result,
+the grams, Enter, then Enter on the empty search to log; ArrowDown walks from the search into the
+results and back.
 
 **Targets hold until you change them.** A day with none of its own is read against the last ones
 confirmed before it, and the card says which day they date from. A target set for a training day, a

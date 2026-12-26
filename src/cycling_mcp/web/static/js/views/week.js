@@ -35,12 +35,12 @@ export async function renderWeek(root, { state, setDate, refresh }) {
   }
   root.className = "week-view";
   root.replaceChildren(
-    start === thisWeek ? null : el("div", { class: "week-nav" },
+    ...(start === thisWeek ? [] : [el("div", { class: "week-nav" },
       el("button", {
         type: "button",
         class: "link-button",
         onclick: () => { state.week = thisWeek; refresh(); },
-      }, "Revenir à cette semaine")),
+      }, "Revenir à cette semaine"))]),
     el("div", { class: "columns" },
       averagesCard(week),
       el("div", { class: "main-column" }, daysCard(week, setDate)),

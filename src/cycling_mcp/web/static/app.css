@@ -506,7 +506,6 @@
   .msg { max-inline-size: 90%; padding: var(--space-2) var(--space-4); border-radius: var(--radius-l); display: grid; gap: var(--space-2); min-inline-size: 0; }
   .msg.user { justify-self: end; background: var(--color-accent-soft); border-end-end-radius: var(--space-1); }
   .msg.assistant { justify-self: start; max-inline-size: 100%; padding-inline: 0; }
-  .chat-log[aria-busy="true"] .msg.assistant:last-child:empty::after { content: "…"; }
   .msg :is(ul, ol) { padding-inline-start: 1.2rem; }
   .msg table { border-collapse: collapse; font-size: var(--text-subhead); }
   .msg :is(th, td) { border-block-end: 1px solid var(--color-separator); padding: var(--space-1) var(--space-2); text-align: start; }
@@ -540,23 +539,9 @@
   #toast button { min-block-size: 36px; background: color-mix(in oklab, var(--color-toast-ink) 18%, transparent); color: inherit; }
   @media (width >= 56rem) { #toast { inset-block-end: var(--space-6); } }
 
-  /* The week */
-  .stats { display: grid; gap: var(--space-3); }
-  .stat { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
-  .stat strong { font-weight: 650; }
-  .week-days { display: grid; margin-inline: calc(var(--space-3) * -1); }
-  .week-day { display: grid; grid-template-columns: 6.75rem 1fr 3rem; gap: var(--space-3); align-items: center; inline-size: 100%; background: none; border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); text-align: start; font-weight: 450; }
-  .week-day > span:first-child { display: grid; line-height: 1.25; }
-  .week-day > .num { text-align: end; }
-  .week-day.today { font-weight: 700; }
-  @media (hover: hover) { .week-day:hover:not(:disabled) { background: var(--color-fill); } }
-  .week-day:active:not(:disabled) { background: var(--color-fill-strong); }
-  .bar { position: relative; block-size: 12px; border-radius: var(--radius-pill); background: var(--color-fill); }
-  .bar .fill { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--w); border-radius: var(--radius-pill); background: var(--color-kcal); }
-  .tick { display: block; inline-size: 2px; block-size: 18px; border-radius: 1px; background: var(--color-label); }
-  .bar .tick { position: absolute; inset-block-start: -3px; inset-inline-start: calc(var(--at) - 2px); box-shadow: 0 0 0 1.5px var(--color-surface); }
+  /* The week chart's legend row (the chart itself is styled in
+     js/views/week-foods.css, self-linked by the view). */
   .legend { display: inline-flex; align-items: center; gap: var(--space-2); }
-  .legend .tick { block-size: 12px; }
 
   /* Motion: one orchestrated moment, the sheet arriving; everything else is
      instant. All of it yields to prefers-reduced-motion. */

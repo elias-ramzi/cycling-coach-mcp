@@ -317,15 +317,26 @@ def test_the_chat_runs_this_copy_of_the_package(tmp_path, monkeypatch):
         text=True,
         check=True,
     )
-    assert Path(found.stdout.strip()) == Path(server.__file__).with_name("__init__.py")
+    # Both sides resolved: build_options already resolves the package root, and a
+    # checkout reached through a symlink must still count as this copy — the two
+    # path strings name the same file.
+    assert (
+        Path(found.stdout.strip()).resolve()
+        == Path(server.__file__).with_name("__init__.py").resolve()
+    )
 
 
 def test_the_shell_the_service_worker_caches_is_the_shell_there_is():
     # A listed file that is gone makes the install fail, silently; one missing
     # from the list makes the app open offline without it.
     static = Path(server.__file__).parent / "web" / "static"
-    listed = set(re.findall(r'"(js/[^"]+\.js)"', (static / "sw.js").read_text()))
-    assert listed == {str(path.relative_to(static)) for path in static.glob("js/**/*.js")}
+    listed = set(re.findall(r'"(js/[^"]+\.(?:js|css))"', (static / "sw.js").read_text()))
+    expected = {
+        str(path.relative_to(static))
+        for pattern in ("js/**/*.js", "js/**/*.css")
+        for path in static.glob(pattern)
+    }
+    assert listed == expected
 
 
 def test_the_chat_prompt_is_the_nutrition_skill_plus_the_date():
