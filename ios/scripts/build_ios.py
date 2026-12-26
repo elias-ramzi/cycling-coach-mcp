@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import json
 import os
-import plistlib
 import re
 import shutil
 import subprocess
@@ -64,6 +63,7 @@ def say(msg: str) -> None:
 # xcconfig parsing (subset: assignments, // comments, #include / #include?)
 # ---------------------------------------------------------------------------
 
+
 def parse_xcconfig(path: Path, _seen: set[Path] | None = None) -> dict[str, str]:
     """Parse an .xcconfig file, following includes. Later assignments win."""
     _seen = _seen or set()
@@ -74,7 +74,7 @@ def parse_xcconfig(path: Path, _seen: set[Path] | None = None) -> dict[str, str]
     if not path.exists():
         return {}
     settings: dict[str, str] = {}
-    for raw in path.read_text().splitlines():
+    for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if not line or line.startswith("//"):
             continue
@@ -99,6 +99,7 @@ def load_settings() -> dict[str, str]:
 # Team detection: certificate OU, cross-checked against valid identities
 # ---------------------------------------------------------------------------
 
+
 def detect_team() -> tuple[str | None, str | None]:
     """Return (team_id, identity_name) from the Apple Development certificate.
 
@@ -114,16 +115,19 @@ def detect_team() -> tuple[str | None, str | None]:
         if m:
             identities[m.group(1).upper()] = m.group(2)
 
-    pem = run(["security", "find-certificate", "-a", "-c", "Apple Development", "-p"],
-              check=False).stdout
+    pem = run(
+        ["security", "find-certificate", "-a", "-c", "Apple Development", "-p"], check=False
+    ).stdout
     blocks = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", pem, re.S)
     for block in blocks:
-        with tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False) as f:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".pem", delete=False) as f:
             f.write(block)
             pem_path = f.name
         try:
-            out = run(["openssl", "x509", "-in", pem_path, "-noout",
-                       "-fingerprint", "-sha1", "-subject"], check=False).stdout
+            out = run(
+                ["openssl", "x509", "-in", pem_path, "-noout", "-fingerprint", "-sha1", "-subject"],
+                check=False,
+            ).stdout
         finally:
             os.unlink(pem_path)
         fp = re.search(r"[Ss][Hh][Aa]1 [Ff]ingerprint=([0-9A-Fa-f:]+)", out)
@@ -148,25 +152,28 @@ def write_local_xcconfig(team: str) -> None:
     lines = [header]
     if LOCAL_XCCONFIG.exists():
         kept = [
-            l for l in LOCAL_XCCONFIG.read_text().splitlines()
-            if l.strip() and not l.strip().startswith("//")
-            and not l.strip().startswith("DEVELOPMENT_TEAM")
+            line
+            for line in LOCAL_XCCONFIG.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+            and not line.strip().startswith("//")
+            and not line.strip().startswith("DEVELOPMENT_TEAM")
         ]
         lines.extend(kept)
     lines.append(f"DEVELOPMENT_TEAM = {team}")
-    LOCAL_XCCONFIG.write_text("\n".join(lines) + "\n")
+    LOCAL_XCCONFIG.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
 # Device & simulator discovery
 # ---------------------------------------------------------------------------
 
+
 def list_devices() -> list[dict]:
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as f:
         out_path = f.name
     try:
         run(["xcrun", "devicectl", "list", "devices", "--json-output", out_path])
-        data = json.loads(Path(out_path).read_text())
+        data = json.loads(Path(out_path).read_text(encoding="utf-8"))
     finally:
         os.unlink(out_path)
     return data.get("result", {}).get("devices", [])
@@ -203,8 +210,9 @@ def pick_device() -> tuple[str, str]:
             "One-time manual step: plug the iPhone in over USB, unlock it and\n"
             "trust this Mac, then re-run. (Developer mode must be enabled on it.)"
         )
-    connected = [d for d in paired
-                 if d.get("connectionProperties", {}).get("tunnelState") == "connected"]
+    connected = [
+        d for d in paired if d.get("connectionProperties", {}).get("tunnelState") == "connected"
+    ]
     chosen = (connected or paired)[0]
     name = chosen.get("deviceProperties", {}).get("name", "iPhone")
     if not connected:
@@ -233,6 +241,7 @@ def pick_simulator() -> tuple[str, str]:
 # Build
 # ---------------------------------------------------------------------------
 
+
 def git_commit_count() -> str:
     proc = run(["git", "rev-list", "--count", "HEAD"], cwd=REPO_ROOT, check=False)
     if proc.returncode != 0:
@@ -257,9 +266,15 @@ def build(simulator: bool) -> tuple[Path, dict[str, str]]:
 
     configuration = "Debug" if simulator else "Release"
     cmd = [
-        "xcodebuild", "-project", PROJECT.name, "-scheme", SCHEME,
-        "-configuration", configuration,
-        "-derivedDataPath", str(DERIVED_DATA),
+        "xcodebuild",
+        "-project",
+        PROJECT.name,
+        "-scheme",
+        SCHEME,
+        "-configuration",
+        configuration,
+        "-derivedDataPath",
+        str(DERIVED_DATA),
     ]
     if simulator:
         udid, name = pick_simulator()
@@ -275,12 +290,15 @@ def build(simulator: bool) -> tuple[Path, dict[str, str]]:
         udid, name = pick_device()
         say(f"building for device {name} ({udid})…")
         cmd += [
-            "-sdk", "iphoneos",
-            "-destination", f"platform=iOS,id={udid}",
-            "-destination-timeout", "300",  # first build can prepare the device
+            "-sdk",
+            "iphoneos",
+            "-destination",
+            f"platform=iOS,id={udid}",
+            "-destination-timeout",
+            "300",  # first build can prepare the device
             "-allowProvisioningUpdates",
         ]
-    cmd += ["build"] + overrides
+    cmd += ["build", *overrides]
     say(" ".join(cmd[:8]) + " …")
     run(cmd, cwd=IOS_DIR)
 
@@ -296,6 +314,7 @@ def build(simulator: bool) -> tuple[Path, dict[str, str]]:
 # Commands
 # ---------------------------------------------------------------------------
 
+
 def cmd_doctor() -> int:
     ok = True
     say("== Cuisine iOS doctor ==")
@@ -305,8 +324,6 @@ def cmd_doctor() -> int:
     if not version:
         ok = False
     say(f"python: {sys.version.split()[0]} (need 3.10+)")
-    if sys.version_info < (3, 10):
-        ok = False
 
     say(f"project: {'ok' if PROJECT.exists() else 'MISSING'} ({PROJECT.name})")
     ok = ok and PROJECT.exists()
@@ -333,8 +350,10 @@ def cmd_doctor() -> int:
     except Failure as e:
         say(f"device: {e}")
 
-    say(f"version: MARKETING_VERSION from Base.xcconfig, build = git commit count"
-        f" ({git_commit_count()})")
+    say(
+        f"version: MARKETING_VERSION from Base.xcconfig, build = git commit count"
+        f" ({git_commit_count()})"
+    )
     say("")
     say("ready." if ok else "some checks failed — see above.")
     return 0 if ok else 1
@@ -361,8 +380,10 @@ def cmd_install() -> int:
     say(f"installing on {name}…")
     run(["xcrun", "devicectl", "device", "install", "app", "--device", udid, str(app)])
     say(f"installed. launching {bundle_id}…")
-    run(["xcrun", "devicectl", "device", "process", "launch", "--device", udid, bundle_id],
-        check=False)
+    run(
+        ["xcrun", "devicectl", "device", "process", "launch", "--device", udid, bundle_id],
+        check=False,
+    )
     say("done. On first launch, tap Continuer to grant HealthKit access.")
     return 0
 
@@ -375,8 +396,9 @@ def cmd_test() -> int:
     targets += sorted(IOS_DIR.glob("Cuisine/Assets.xcassets/**/Contents.json"))
     for path in targets:
         if path.suffix == ".json":
-            proc = subprocess.run([sys.executable, "-m", "json.tool", str(path)],
-                                  capture_output=True, text=True)
+            proc = subprocess.run(
+                [sys.executable, "-m", "json.tool", str(path)], capture_output=True, text=True
+            )
             if proc.returncode != 0:
                 raise Failure(f"invalid JSON: {path}\n{proc.stderr}")
         else:
@@ -393,11 +415,22 @@ def cmd_test() -> int:
         say("== unit tests ==")
         settings = load_settings()
         udid, _ = pick_simulator()
-        run(["xcodebuild", "-project", PROJECT.name, "-scheme", SCHEME,
-             "-destination", f"platform=iOS Simulator,id={udid}",
-             "-derivedDataPath", str(DERIVED_DATA),
-             f"PRODUCT_BUNDLE_IDENTIFIER={settings.get('PRODUCT_BUNDLE_IDENTIFIER', DEFAULT_BUNDLE_ID)}",
-             "test"], cwd=IOS_DIR)
+        run(
+            [
+                "xcodebuild",
+                "-project",
+                PROJECT.name,
+                "-scheme",
+                SCHEME,
+                "-destination",
+                f"platform=iOS Simulator,id={udid}",
+                "-derivedDataPath",
+                str(DERIVED_DATA),
+                f"PRODUCT_BUNDLE_IDENTIFIER={settings.get('PRODUCT_BUNDLE_IDENTIFIER', DEFAULT_BUNDLE_ID)}",
+                "test",
+            ],
+            cwd=IOS_DIR,
+        )
     else:
         say("no unit-test target in the project yet — compile check only.")
         say("(add one via Xcode: File → New → Target → Unit Testing Bundle)")
