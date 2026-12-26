@@ -1,6 +1,6 @@
 // Cuisine — the shell: routing, the shown day and week, the weigh-in, and the panels.
 import {
-  addDays, announce, api, dayTitle, mondayOf, num1, numberOf, onDialogOpen, runUndo, toast, todayIso, wireValidation,
+  addDays, announce, api, dayTitle, hideToast, mondayOf, num1, numberOf, onDialogOpen, runUndo, toast, todayIso, wireValidation,
 } from "./ui.js";
 import { renderToday } from "./views/today.js";
 import { renderWeek } from "./views/week.js";
@@ -162,6 +162,80 @@ function lightDismissFallback() {
 }
 
 /**
+ * A sheet on a phone dismisses with a downward swipe from its grabber or
+ * header, the way people expect of a sheet. The drag tracks the finger
+ * directly — which is also the reduced-motion-friendly way to move something —
+ * and only the spring-back and the dismiss animate, never under reduce.
+ * Controls inside the header keep their own gestures.
+ */
+function initSheetDrag() {
+  const narrow = matchMedia("(width < 56rem)");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const EASE = "cubic-bezier(0.32, 0.72, 0, 1)"; // mirrors --ease-sheet in app.css
+  let sheet = null;
+  let startY = 0;
+  let startT = 0;
+  let dy = 0;
+  let moved = false;
+
+  const cleanup = (target) => {
+    target.style.removeProperty("transition");
+    target.style.removeProperty("translate");
+    target.style.removeProperty("opacity");
+    if (sheet === target) sheet = null;
+  };
+
+  document.addEventListener("pointerdown", (event) => {
+    const target = event.target.closest?.("dialog.sheet");
+    if (!target || !narrow.matches || !event.isPrimary || event.button > 0) return;
+    if (event.target.closest("button, a, input, select, textarea, summary, label")) return;
+    if (!event.target.closest(".sheet-grabber, .sheet-header")) return;
+    sheet = target;
+    moved = false;
+    startY = event.clientY;
+    startT = event.timeStamp;
+    dy = 0;
+    // Inline, so the drag is not smoothed by the open/close transition.
+    sheet.style.setProperty("transition", "none");
+  });
+
+  document.addEventListener("pointermove", (event) => {
+    if (!sheet) return;
+    dy = Math.max(0, event.clientY - startY);
+    if (dy > 6) moved = true;
+    sheet.style.setProperty("translate", `0 ${dy}px`);
+  });
+
+  const release = (event) => {
+    if (!sheet) return;
+    const target = sheet;
+    const velocity = dy / Math.max(1, event.timeStamp - startT);
+    const dismiss = dy > 96 || (dy > 24 && velocity > 0.5);
+    if (moved) {
+      // A drag is not a click: swallow the click that follows it.
+      document.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); }, { capture: true, once: true });
+    }
+    if (!moved || reduced.matches) {
+      cleanup(target);
+      if (moved && dismiss) target.close();
+      return;
+    }
+    if (dismiss) {
+      target.style.setProperty("transition", "translate 180ms ease-in, opacity 180ms ease-in");
+      target.style.setProperty("translate", "0 3rem");
+      target.style.setProperty("opacity", "0");
+      setTimeout(() => { cleanup(target); target.close(); }, 180);
+      return;
+    }
+    target.style.setProperty("transition", `translate 300ms ${EASE}`);
+    requestAnimationFrame(() => target.style.setProperty("translate", "0px"));
+    setTimeout(() => cleanup(target), 320);
+  };
+  document.addEventListener("pointerup", release);
+  document.addEventListener("pointercancel", release);
+}
+
+/**
  * Ctrl+Z (⌘Z on a Mac) undoes the last thing logged, the same as the toast's
  * Annuler button. Inside a text field it is left to the browser, which undoes
  * the typing — taking that away would be the surprise.
@@ -186,6 +260,9 @@ function initServiceWorker() {
 
 invokerFallback();
 lightDismissFallback();
+initSheetDrag();
+// A dialog opening covers the toast and makes its button unreachable.
+for (const dialog of document.querySelectorAll("dialog")) onDialogOpen(dialog, hideToast);
 initDateNav();
 initWeight();
 initAdd({ state, refresh });

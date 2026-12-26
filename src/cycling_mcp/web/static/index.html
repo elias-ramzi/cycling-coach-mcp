@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f5f4ef" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#141613" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>Cuisine</title>
   <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -31,15 +31,13 @@
 
   <a class="skip-link" href="#main">Aller au contenu</a>
 
-  <!-- A bar at the bottom on a phone, at the top on a wide screen. -->
+  <!-- The tab bar navigates between the three sections and nothing else:
+       a tab bar is for navigation, not actions. Bottom on a phone, top on a
+       wide screen, where items switch to icon-beside-label. -->
   <nav class="nav" aria-label="Sections">
-    <span class="brand" aria-hidden="true">Cuisine</span>
     <a href="#/aujourdhui" data-route="aujourdhui"><svg class="icon" aria-hidden="true"><use href="#i-day"/></svg>Jour</a>
     <a href="#/semaine" data-route="semaine"><svg class="icon" aria-hidden="true"><use href="#i-week"/></svg>Semaine</a>
     <a href="#/aliments" data-route="aliments"><svg class="icon" aria-hidden="true"><use href="#i-foods"/></svg>Aliments</a>
-    <button type="button" class="nav-coach" command="show-modal" commandfor="coach-dialog">
-      <svg class="icon" aria-hidden="true"><use href="#i-coach"/></svg>Coach
-    </button>
   </nav>
 
   <main id="main">
@@ -52,6 +50,11 @@
         </div>
         <button type="button" class="icon-button" data-day-step="1" aria-label="Jour suivant"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
         <button type="button" class="link-button" data-go-today hidden>Aujourd'hui</button>
+        <!-- The coach acts on the current view, so it lives in the header at the
+             trailing edge, not in the tab bar. -->
+        <button type="button" class="coach-action" command="show-modal" commandfor="coach-dialog" aria-label="Coach">
+          <svg class="icon" aria-hidden="true"><use href="#i-coach"/></svg><span>Coach</span>
+        </button>
       </header>
       <div data-slot="body"></div>
     </section>
@@ -63,6 +66,9 @@
           <p id="week-sub"></p>
         </div>
         <button type="button" class="icon-button" data-week-step="1" aria-label="Semaine suivante"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+        <button type="button" class="coach-action" command="show-modal" commandfor="coach-dialog" aria-label="Coach">
+          <svg class="icon" aria-hidden="true"><use href="#i-coach"/></svg><span>Coach</span>
+        </button>
       </header>
       <div data-slot="body"></div>
     </section>
@@ -70,18 +76,23 @@
       <header class="view-header">
         <div><h1 id="h-aliments" tabindex="-1">Aliments</h1></div>
         <button type="button" class="primary" data-new-food>Nouvel aliment</button>
+        <button type="button" class="coach-action" command="show-modal" commandfor="coach-dialog" aria-label="Coach">
+          <svg class="icon" aria-hidden="true"><use href="#i-coach"/></svg><span>Coach</span>
+        </button>
       </header>
       <div data-slot="body"></div>
     </section>
   </main>
 
   <!-- Adding food: a sheet on a phone, a side panel on a wide screen. Nothing
-       is logged until the button at the bottom; see js/add.js. -->
+       is logged until the button at the bottom; see js/add.js. The grabber and
+       the header are the drag zone that dismisses the sheet (js/main.js). -->
   <dialog id="add-dialog" class="sheet" aria-labelledby="add-title" closedby="any">
+    <div class="sheet-grabber" aria-hidden="true"></div>
     <header class="sheet-header">
+      <button type="button" class="sheet-close" command="close" commandfor="add-dialog">Fermer</button>
       <h1 id="add-title" tabindex="-1">Ajouter</h1>
       <div data-slot="meal"></div>
-      <button type="button" class="icon-button" command="close" commandfor="add-dialog" aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </header>
     <div class="sheet-body">
       <div class="search">
@@ -95,10 +106,11 @@
   </dialog>
 
   <dialog id="coach-dialog" class="sheet" aria-labelledby="coach-title" closedby="any">
+    <div class="sheet-grabber" aria-hidden="true"></div>
     <header class="sheet-header">
+      <button type="button" class="sheet-close" command="close" commandfor="coach-dialog">Fermer</button>
       <h1 id="coach-title">Coach</h1>
       <button type="button" class="link-button" data-chat-reset hidden>Recommencer</button>
-      <button type="button" class="icon-button" command="close" commandfor="coach-dialog" aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </header>
     <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
     <form class="chat-form" id="chat-form">

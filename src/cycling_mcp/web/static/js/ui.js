@@ -150,6 +150,13 @@ export function slotSelect(id, selected) {
 }
 
 let toastTimer;
+let toastMs = 2600;
+function armToastTimer() {
+  const box = document.getElementById("toast");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.matches(":popover-open") && box.hidePopover(), toastMs);
+}
+
 /**
  * A short message at the bottom of the screen. With `undo`, it carries an
  * "Annuler" button and stays longer; the same undo is what Ctrl/⌘+Z runs.
@@ -163,19 +170,27 @@ export function toast(message, { undo } = {}) {
   }
   box.replaceChildren(...children);
   if (!box.matches(":popover-open")) box.showPopover();
-  hideToastLater(undo ? 6000 : 2600);
+  toastMs = undo ? 6000 : 2600;
+  armToastTimer();
+}
+
+// A time-boxed message must not vanish while someone is reaching for its
+// button: the countdown pauses while the pointer is over the toast or focus
+// is inside it, and restarts when they leave.
+{
+  const box = document.getElementById("toast");
+  const pause = () => clearTimeout(toastTimer);
+  box.addEventListener("pointerenter", pause);
+  box.addEventListener("focusin", pause);
+  box.addEventListener("pointerleave", armToastTimer);
+  box.addEventListener("focusout", armToastTimer);
 }
 
 /** A dialog opening covers the toast, and makes its button unreachable. Ctrl+Z still works once it closes. */
 export function hideToast() {
   const box = document.getElementById("toast");
-  if (box.matches(":popover-open")) box.hidePopover();
-}
-
-function hideToastLater(ms) {
-  const box = document.getElementById("toast");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => box.matches(":popover-open") && box.hidePopover(), ms);
+  if (box.matches(":popover-open")) box.hidePopover();
 }
 
 // One level of undo, for the last thing logged. It expires so that a stray

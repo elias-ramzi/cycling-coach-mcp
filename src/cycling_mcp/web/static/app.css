@@ -1,5 +1,7 @@
-/* Cuisine — styles.
-   Layers in a fixed order so specificity never decides between them. */
+/* Cuisine — styles, on Apple HIG principles.
+   Layers in a fixed order so specificity never decides between them.
+   Tokens live on :root so the views' own stylesheets can reuse them;
+   the legacy names at the bottom of @layer tokens keep older sheets working. */
 @layer reset, tokens, base, layout, components, utilities;
 
 @layer reset {
@@ -14,25 +16,60 @@
 @layer tokens {
   :root {
     color-scheme: light dark;
-    --bg: light-dark(#f5f4ef, #141613);
-    --surface: light-dark(#ffffff, #1e211d);
-    --sunken: light-dark(#f1f0ea, #282b26);
-    --ink: light-dark(#1c2019, #eceee8);
-    --ink-2: light-dark(#61665b, #a3a89c);
-    --line: light-dark(#e6e4db, #30342d);
-    --field: light-dark(#8d9186, #6d7367);
-    --accent: light-dark(#1f6b4a, #86cfa8);
-    --accent-ink: light-dark(#ffffff, #0e2419);
-    --accent-soft: light-dark(#e4f0e9, #24382d);
-    /* Three macro hues, checked as a set for colour-blind separation and for
-       contrast on each surface. Orange next to green is the pair that fails. */
-    --kcal: light-dark(#cf5f27, #e07a42);
-    --protein: light-dark(#2c6fc7, #4f8fe0);
-    --fiber: light-dark(#23895a, #35a06d);
-    --notice: light-dark(#fbf0dc, #3a2f1b);
-    --danger: light-dark(#b3261e, #f2b0ab);
-    --radius: 18px;
-    --radius-s: 10px;
+
+    /* Semantic colors, named by role, each with a light and a dark value
+       (Apple's semantic-color model; values from the design skill's token
+       table, contrast-checked: text pairs >= 4.5:1, graphics >= 3:1). */
+    --color-bg: light-dark(#f2f2f7, #000000);          /* grouped background */
+    --color-surface: light-dark(#ffffff, #1c1c1e);     /* cards, sheets, bars */
+    --color-label: light-dark(#000000, #ffffff);       /* primary text */
+    --color-label-2: light-dark(rgb(60 60 67 / 0.73), rgb(235 235 245 / 0.6));  /* secondary text */
+    --color-label-3: light-dark(rgb(60 60 67 / 0.3), rgb(235 235 245 / 0.3));   /* decoration only, never text */
+    --color-label-4: light-dark(rgb(60 60 67 / 0.18), rgb(235 235 245 / 0.16)); /* the sheet grabber */
+    --color-separator: light-dark(rgb(60 60 67 / 0.29), rgb(84 84 88 / 0.6));
+    --color-placeholder: light-dark(rgb(60 60 67 / 0.76), rgb(235 235 245 / 0.6));
+    --color-fill: light-dark(rgb(120 120 128 / 0.12), rgb(120 120 128 / 0.24));        /* fields, chips, sunken rows */
+    --color-fill-strong: light-dark(rgb(120 120 128 / 0.2), rgb(120 120 128 / 0.36));
+    /* The app's green, tuned so white text on the fill and green text on every
+       surface both clear 4.5:1 in each appearance. */
+    --color-accent: light-dark(#1f6b4a, #86cfa8);          /* focus ring, icons */
+    --color-accent-fill: light-dark(#1f6b4a, #2e7d52);     /* prominent button background */
+    --color-accent-text: light-dark(#1f6b4a, #86cfa8);     /* accent-colored text */
+    --color-accent-soft: light-dark(#e4f0e9, #24382d);     /* tinted background */
+    --color-on-accent: light-dark(#ffffff, #ffffff);
+    /* Three macro hues, checked as a set for colour-blind separation; each
+       carries a text label too, so color is never the only carrier. */
+    --color-kcal: light-dark(#c25a1f, #e07a42);
+    --color-protein: light-dark(#2c6fc7, #4f8fe0);
+    --color-fiber: light-dark(#23895a, #35a06d);
+    --color-danger: light-dark(#b3261e, #f2b0ab);
+    --color-danger-fill: light-dark(#de332a, #d83b31);     /* white text >= 4.5:1 */
+    --color-notice: light-dark(#fbf0dc, #3a2f1b);
+    --color-toast-bg: light-dark(rgb(28 28 30 / 0.96), rgb(242 242 247 / 0.96));
+    --color-toast-ink: light-dark(#ffffff, #1c1c1e);
+    --color-backdrop: light-dark(rgb(0 0 0 / 0.32), rgb(0 0 0 / 0.5));
+
+    /* Type scale: iOS Dynamic Type, large (default) size, in rem so text
+       and leading grow together when the reader enlarges text. */
+    --text-large-title: 2.125rem;  /* 34 pt */
+    --text-title-1: 1.75rem;       /* 28 pt */
+    --text-title-2: 1.375rem;      /* 22 pt */
+    --text-title-3: 1.25rem;       /* 20 pt */
+    --text-headline: 1.0625rem;    /* 17 pt semibold */
+    --text-body: 1.0625rem;        /* 17 pt */
+    --text-callout: 1rem;          /* 16 pt */
+    --text-subhead: 0.9375rem;     /* 15 pt */
+    --text-footnote: 0.8125rem;    /* 13 pt */
+    --text-caption-1: 0.75rem;     /* 12 pt */
+    --text-caption-2: 0.6875rem;   /* 11 pt, the platform minimum */
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    /* Rounded variant for display text only: Apple's alternative typographic
+       voice, and this app's one moment of personality (the remaining kcal). */
+    --font-display: ui-rounded, "SF Pro Rounded", var(--font);
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+    /* Spacing scale 4–32 px; radii 10 / 14 / 22 px and pills, concentric:
+       inner elements keep a smaller radius than their container. */
     --space-1: 0.25rem;
     --space-2: 0.5rem;
     --space-3: 0.75rem;
@@ -40,11 +77,51 @@
     --space-5: 1.25rem;
     --space-6: 1.5rem;
     --space-8: 2rem;
+    --radius-s: 10px;
+    --radius-m: 14px;
+    --radius-l: 22px;
+    --radius-pill: 999px;
+
+    /* 44 px hit regions on touch (iOS default; macOS accepts 28, we keep 44). */
     --tap: 44px;
-    --shadow: 0 8px 30px rgb(0 0 0 / 0.16);
-    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --display: ui-rounded, "SF Pro Rounded", var(--font);
-    accent-color: var(--accent);
+    --tabbar-h: 4rem;
+    --shadow-s: 0 1px 2px rgb(0 0 0 / 0.05);
+    --shadow-l: 0 12px 40px rgb(0 0 0 / 0.18);
+    --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+    --dur-sheet: 0.35s;
+    accent-color: var(--color-accent-fill);
+
+    /* Legacy aliases, kept so stylesheets written against the old names
+       keep working while they migrate to the --color-* names above. */
+    --bg: var(--color-bg);
+    --surface: var(--color-surface);
+    --sunken: var(--color-fill);
+    --ink: var(--color-label);
+    --ink-2: var(--color-label-2);
+    --line: var(--color-separator);
+    --field: var(--color-separator);
+    --accent: var(--color-accent-text);
+    --accent-ink: var(--color-on-accent);
+    --accent-soft: var(--color-accent-soft);
+    --kcal: var(--color-kcal);
+    --protein: var(--color-protein);
+    --fiber: var(--color-fiber);
+    --notice: var(--color-notice);
+    --danger: var(--color-danger);
+    --radius: var(--radius-l);
+    --display: var(--font-display);
+    --shadow: var(--shadow-l);
+  }
+
+  /* Increase Contrast: secondary text and hairlines get stronger, and
+     decoration-only grays become readable. */
+  @media (prefers-contrast: more) {
+    :root {
+      --color-label-2: light-dark(rgb(60 60 67 / 0.85), rgb(235 235 245 / 0.78));
+      --color-label-3: light-dark(rgb(60 60 67 / 0.55), rgb(235 235 245 / 0.5));
+      --color-separator: light-dark(rgb(60 60 67 / 0.55), rgb(235 235 245 / 0.45));
+      --color-fill: light-dark(rgb(120 120 128 / 0.16), rgb(120 120 128 / 0.3));
+    }
   }
 }
 
@@ -52,48 +129,70 @@
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body {
     font-family: var(--font);
-    font-size: 1rem;
-    line-height: 1.45;
-    background: var(--bg);
-    color: var(--ink);
+    font-size: var(--text-body);
+    line-height: 1.375rem;
+    background: var(--color-bg);
+    color: var(--color-label);
     min-block-size: 100dvh;
-    padding-block-end: calc(5rem + env(safe-area-inset-bottom));
+    -webkit-font-smoothing: antialiased;
+    /* Clear the floating tab bar on a phone. */
+    padding-block-end: calc(var(--tabbar-h) + var(--space-5) + env(safe-area-inset-bottom));
   }
-  h1, h2 { font-family: var(--display); line-height: 1.2; text-wrap: balance; }
-  h1 { font-size: 1.5rem; font-weight: 700; }
-  h2 { font-size: 1.0625rem; font-weight: 650; }
+  h1, h2 { font-family: var(--font-display); line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: var(--text-title-2); line-height: 1.75rem; font-weight: 700; letter-spacing: -0.015em; }
+  h2 { font-size: var(--text-headline); line-height: 1.375rem; font-weight: 650; }
   p, li { text-wrap: pretty; overflow-wrap: break-word; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ::selection { background: var(--color-accent-soft); }
+  /* A visible, high-contrast focus ring; rows inside bars keep it inside. */
+  :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
   input:not([type="checkbox"]), select, textarea {
-    background: var(--surface);
-    border: 1px solid var(--field);
-    border-radius: var(--radius-s);
+    background: var(--color-fill);
+    border: 0;
+    border-radius: var(--radius-m);
     padding: var(--space-2) var(--space-3);
     min-block-size: var(--tap);
     inline-size: 100%;
+    color: var(--color-label);
   }
   input[type="checkbox"] { inline-size: 1.25rem; block-size: 1.25rem; margin: 0; }
   input[type="number"] { appearance: textfield; }
-  ::placeholder { color: var(--ink-2); opacity: 1; }
+  ::placeholder { color: var(--color-placeholder); opacity: 1; }
   textarea { resize: none; field-sizing: content; max-block-size: 10lh; }
-  input:user-invalid, textarea:user-invalid, input[aria-invalid="true"] { border-color: var(--danger); }
+  /* Invalid fields ring in the destructive color; the message itself is
+     linked through aria-describedby by wireValidation(). */
+  input:user-invalid, textarea:user-invalid, select:user-invalid,
+  input[aria-invalid="true"], textarea[aria-invalid="true"] {
+    box-shadow: inset 0 0 0 2px var(--color-danger);
+  }
   button {
     min-block-size: var(--tap);
     padding: var(--space-2) var(--space-4);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     border: 0;
-    background: var(--sunken);
-    font-weight: 550;
+    background: var(--color-fill);
+    color: var(--color-label);
+    font-size: var(--text-callout);
+    font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
   }
+  /* Hover and press feedback dim or lift the whole control, text included,
+     so the contrast between label and background never moves under it. */
   @media (hover: hover) {
-    button:hover:not(:disabled) { background: color-mix(in oklab, var(--sunken), var(--ink) 7%); }
+    button:hover:not(:disabled) { filter: brightness(0.97); }
+  }
+  button:active:not(:disabled) { filter: brightness(0.92); }
+  @media (prefers-color-scheme: dark) {
+    @media (hover: hover) {
+      button:hover:not(:disabled) { filter: brightness(1.04); }
+    }
+    button:active:not(:disabled) { filter: brightness(1.09); }
   }
   button:disabled { opacity: 0.5; cursor: default; }
-  label, legend { font-size: 0.875rem; font-weight: 550; }
-  summary { cursor: pointer; font-weight: 550; padding-block: var(--space-2); }
+  label, legend { font-size: var(--text-subhead); font-weight: 550; }
+  summary { cursor: pointer; font-weight: 550; padding-block: var(--space-2); min-block-size: var(--tap); }
+  code { font-family: var(--font-mono); font-size: 0.9em; }
   .num { font-variant-numeric: tabular-nums; }
   .icon { inline-size: 1.25rem; block-size: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 }
@@ -101,13 +200,15 @@
 @layer layout {
   main { max-inline-size: 64rem; margin-inline: auto; padding: var(--space-4); padding-block-start: max(var(--space-4), env(safe-area-inset-top)); }
   [data-view] { display: grid; gap: var(--space-4); }
+  /* The heading receives programmatic focus after a view change; a ring on a
+     non-interactive heading would be noise, keyboard focus stays visible elsewhere. */
   h1:focus { outline: none; }
 
-  .view-header { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--tap); }
+  .view-header { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--tap); flex-wrap: wrap; }
   .view-header > .icon-button:first-child { margin-inline-start: calc(var(--space-3) * -1); }
-  .view-header > div { min-inline-size: 9.5rem; }
-  .view-header p { color: var(--ink-2); font-size: 0.875rem; }
-  .view-header > :is(.primary, .link-button):last-child { margin-inline-start: auto; }
+  .view-header > div { flex: 1 1 auto; min-inline-size: 0; }
+  .view-header p { color: var(--color-label-2); font-size: var(--text-subhead); line-height: 1.25rem; }
+  .view-header > :is(.primary, .link-button, .coach-action):last-child { margin-inline-start: auto; }
 
   /* One column on a phone, in reading order: what is left, the meals, the rest.
      On a wide screen the meals take the left and the two cards stack beside them. */
@@ -124,33 +225,41 @@
   .grid-2 { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: start; }
   .grid-3 { display: grid; gap: var(--space-3); grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 
+  /* The tab bar: three sections, navigation only. It floats above content at
+     the bottom on a phone and sits at the top on a wide screen, where items
+     switch from icon-over-label to icon-beside-label. */
   .nav {
     position: fixed;
-    inset-inline: 0;
-    inset-block-end: 0;
+    inset-inline: var(--space-3);
+    inset-block-end: calc(var(--space-2) + env(safe-area-inset-bottom));
     z-index: 3;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    background: var(--surface);
-    border-block-start: 1px solid var(--line);
-    padding-block-end: env(safe-area-inset-bottom);
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border-radius: var(--radius-l);
+    background: color-mix(in oklab, var(--color-surface) 82%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: inset 0 0 0 1px var(--color-separator), var(--shadow-l);
   }
-  .nav .brand { display: none; }
   .nav :is(a, button) {
     display: grid;
     justify-items: center;
     align-content: center;
     gap: 2px;
-    min-block-size: 3.5rem;
+    min-block-size: calc(var(--tabbar-h) - var(--space-2));
     padding: var(--space-1);
-    border-radius: 0;
+    border-radius: var(--radius-m);
     background: none;
-    font-size: 0.75rem;
-    font-weight: 550;
-    color: var(--ink-2);
+    font-size: var(--text-caption-2);
+    line-height: 1;
+    font-weight: 500;
+    color: var(--color-label-2);
     text-decoration: none;
   }
-  .nav a[aria-current="page"] { color: var(--accent); }
+  .nav :is(a, button) .icon { inline-size: 1.5rem; block-size: 1.5rem; }
+  .nav a[aria-current="page"] { color: var(--color-accent-text); font-weight: 650; }
   .nav :focus-visible { outline-offset: -3px; }
 
   @media (width >= 56rem) {
@@ -159,199 +268,338 @@
     .nav {
       position: sticky;
       inset-block: 0 auto;
+      inset-inline: 0;
       display: flex;
       align-items: center;
       gap: var(--space-1);
+      min-block-size: 3.25rem;
       padding: var(--space-2) max(var(--space-6), calc((100vw - 64rem) / 2 + var(--space-6)));
-      border-block-start: 0;
-      border-block-end: 1px solid var(--line);
+      border-radius: 0;
+      border-block-end: 1px solid var(--color-separator);
+      box-shadow: none;
     }
-    .nav .brand { display: block; font-family: var(--display); font-size: 1.125rem; font-weight: 700; margin-inline-end: var(--space-6); }
-    .nav :is(a, button) { display: flex; align-items: center; gap: var(--space-2); min-block-size: var(--tap); padding: var(--space-2) var(--space-4); border-radius: 999px; font-size: 0.9375rem; }
-    .nav a[aria-current="page"], .nav .nav-coach { background: var(--accent-soft); color: var(--accent); }
-    .nav .nav-coach { margin-inline-start: auto; }
+    .nav :is(a, button) {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-block-size: 2.5rem;
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-pill);
+      font-size: var(--text-subhead);
+    }
+    .nav :is(a, button) .icon { inline-size: 1.25rem; block-size: 1.25rem; }
+    .nav a[aria-current="page"] { background: var(--color-accent-soft); }
   }
 }
 
 @layer components {
-  .skip-link { position: absolute; inset-inline-start: var(--space-2); inset-block-start: -4rem; background: var(--surface); color: var(--ink); padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); z-index: 10; }
-  .skip-link:focus { inset-block-start: var(--space-2); }
-
-  .primary { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
-  .danger { color: var(--danger); background: none; margin-inline-end: auto; }
-  .icon-button { inline-size: var(--tap); padding: 0; display: grid; place-items: center; flex: none; }
-  .icon-button.quiet, .view-header .icon-button { background: none; color: var(--ink-2); }
-  .icon-button.add { background: var(--accent-soft); color: var(--accent); }
-  .link-button { background: none; color: var(--accent); padding-inline: var(--space-2); }
-  .inline-link { background: none; color: var(--accent); padding: 0; min-block-size: auto; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-  @media (hover: hover) {
-    .primary:hover:not(:disabled) { background: color-mix(in oklab, var(--accent), var(--ink) 14%); }
-    .icon-button.add:hover { background: color-mix(in oklab, var(--accent-soft), var(--accent) 18%); }
-    :is(.link-button, .inline-link, .danger):hover:not(:disabled) { background: none; text-decoration: underline; }
+  .skip-link {
+    position: fixed;
+    inset-inline-start: var(--space-3);
+    inset-block-start: var(--space-3);
+    z-index: 10;
+    translate: 0 -250%;
+    background: var(--color-surface);
+    color: var(--color-label);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-l);
+    font-weight: 600;
+    text-decoration: none;
   }
+  .skip-link:focus-visible { translate: 0 0; }
 
-  .card { background: var(--surface); border-radius: var(--radius); padding: var(--space-5); display: grid; gap: var(--space-4); min-inline-size: 0; }
+  /* Button hierarchy: one prominent action per view, tinted for secondary,
+     plain text for tertiary, red for destructive. */
+  .primary { background: var(--color-accent-fill); color: var(--color-on-accent); font-weight: 650; }
+  .danger { color: var(--color-danger); background: none; margin-inline-end: auto; }
+  .danger[data-armed] { background: var(--color-danger-fill); color: #ffffff; }
+  .icon-button { inline-size: var(--tap); padding: 0; display: grid; place-items: center; flex: none; }
+  .icon-button.quiet, .view-header .icon-button { background: none; color: var(--color-label-2); }
+  .icon-button.add { background: var(--color-accent-soft); color: var(--color-accent-text); }
+  .link-button { background: none; color: var(--color-accent-text); padding-inline: var(--space-2); }
+  .inline-link { background: none; color: var(--color-accent-text); padding: 0; min-block-size: auto; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  @media (hover: hover) {
+    :is(.link-button, .inline-link, .danger):hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+  }
+  /* The coach is an action on the current view, not a tab: it lives at the
+     trailing edge of each view header, icon-only on a phone. */
+  .coach-action { display: inline-flex; align-items: center; gap: var(--space-2); background: var(--color-accent-soft); color: var(--color-accent-text); }
+  .coach-action span { display: none; }
+  @media (width >= 56rem) { .coach-action span { display: inline; } }
+
+  .card {
+    background: var(--color-surface);
+    border-radius: var(--radius-l);
+    padding: var(--space-4);
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    box-shadow: var(--shadow-s);
+    container-type: inline-size;
+  }
   .card > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-  .muted { color: var(--ink-2); font-size: 0.875rem; font-weight: 400; }
-  .hint { color: var(--ink-2); font-size: 0.8125rem; font-weight: 400; }
-  .note { color: var(--ink-2); font-size: 0.875rem; }
-  .note.warn { color: var(--danger); }
-  .notice { background: var(--notice); border-radius: var(--radius-s); padding: var(--space-3); display: grid; gap: var(--space-2); justify-items: start; font-size: 0.9375rem; }
-  .notice button { background: var(--surface); }
-  .chip { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: 999px; background: var(--sunken); font-size: 0.8125rem; color: var(--ink-2); white-space: nowrap; }
+  .muted { color: var(--color-label-2); font-size: var(--text-subhead); line-height: 1.25rem; font-weight: 400; }
+  .hint { color: var(--color-label-2); font-size: var(--text-footnote); line-height: 1.125rem; font-weight: 400; }
+  .note { color: var(--color-label-2); font-size: var(--text-subhead); line-height: 1.25rem; }
+  .note.warn { color: var(--color-danger); }
+  .notice { background: var(--color-notice); border-radius: var(--radius-m); padding: var(--space-3); display: grid; gap: var(--space-2); justify-items: start; font-size: var(--text-callout); }
+  .notice button { background: var(--color-surface); }
+  .chip { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--color-fill); font-size: var(--text-footnote); color: var(--color-label-2); white-space: nowrap; }
 
   /* What is left is the number that matters, so it is the only big one. */
-  .hero { font-family: var(--display); font-size: 1.0625rem; font-weight: 550; line-height: 1.1; }
+  .hero { font-family: var(--font-display); font-size: var(--text-headline); font-weight: 550; line-height: 1.1; }
   .hero strong { font-size: 2.75rem; font-weight: 700; letter-spacing: -0.02em; }
   .macro { display: grid; gap: var(--space-2); }
-  .macro > p:first-child:not(.hero) { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 0.9375rem; }
+  .macro > p:first-child:not(.hero) { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-callout); }
   .macro strong { font-weight: 650; }
-  .macro[data-macro="kcal"] { --c: var(--kcal); --h: 10px; }
-  .macro[data-macro="protein_g"] { --c: var(--protein); }
-  .macro[data-macro="fiber_g"] { --c: var(--fiber); }
+  .macro[data-macro="kcal"] { --c: var(--color-kcal); --h: 10px; }
+  .macro[data-macro="protein_g"] { --c: var(--color-protein); }
+  .macro[data-macro="fiber_g"] { --c: var(--color-fiber); }
+  /* Over target: the meter itself turns destructive, the words already say so. */
+  .macro.over { --c: var(--color-danger); }
   .macros { display: grid; gap: var(--space-4); }
-  .meter { block-size: var(--h, 8px); border-radius: 4px; background: color-mix(in oklab, var(--c) 20%, var(--surface)); overflow: clip; }
-  .meter span { display: block; block-size: 100%; inline-size: var(--w); border-radius: 0 4px 4px 0; background: var(--c); }
-  .card-foot { display: flex; justify-content: space-between; gap: var(--space-2); border-block-start: 1px solid var(--line); padding-block-start: var(--space-3); }
-  /* Two macros side by side while the card is wide and short, as on a phone. */
-  @media (22rem <= width < 56rem) {
-    .macros { grid-template-columns: 1fr 1fr; gap: var(--space-4); }
-    .macros .macro > p:first-child { font-size: 0.875rem; }
+  .meter { block-size: var(--h, 8px); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--c) 18%, var(--color-surface)); overflow: clip; }
+  .meter span { display: block; block-size: 100%; inline-size: var(--w); border-radius: var(--radius-pill); background: var(--c); }
+  .card-foot { display: flex; justify-content: space-between; gap: var(--space-2); border-block-start: 1px solid var(--color-separator); padding-block-start: var(--space-3); }
+  /* Two macros side by side while the card itself is wide enough, wherever
+     the card sits (container query, not a viewport guess). */
+  @container (width >= 22rem) {
+    .macros { grid-template-columns: 1fr 1fr; }
+    .macros .macro > p:first-child { font-size: var(--text-subhead); }
   }
 
-  .weigh { display: flex; align-items: center; justify-content: space-between; }
+  .weigh { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
   .weigh > button { flex: none; }
-  .weigh strong { font-family: var(--display); font-size: 1.25rem; }
+  .weigh strong { font-family: var(--font-display); font-size: var(--text-title-3); }
 
   .meal { padding-block: var(--space-3); padding-inline-end: var(--space-3); gap: var(--space-2); }
   .meal > header h2 { flex: 1; }
   .meal > header .num { font-weight: 650; }
-  .usual { display: inline-flex; align-items: center; gap: var(--space-2); background: none; box-shadow: inset 0 0 0 1px var(--line); padding-inline: var(--space-3) var(--space-4); text-align: start; }
-  .usual .icon { color: var(--accent); inline-size: 1rem; }
+  .usual { display: inline-flex; align-items: center; gap: var(--space-2); background: none; box-shadow: inset 0 0 0 1px var(--color-separator); padding-inline: var(--space-3) var(--space-4); text-align: start; }
+  .usual .icon { color: var(--color-accent-text); inline-size: 1rem; }
 
   /* A whole row is the button: what it opens is that row. */
   .entries { display: grid; margin-inline: calc(var(--space-3) * -1); }
   .entry { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); inline-size: 100%; text-align: start; border-radius: var(--radius-s); background: none; padding: var(--space-2) var(--space-3); font-weight: 450; }
   .entry > span:first-child { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
   .entry > .num { flex: none; }
-  .entry.group { font-weight: 600; font-size: 0.875rem; min-block-size: 36px; }
+  .entry.group { font-weight: 600; font-size: var(--text-subhead); min-block-size: 36px; }
   .entries > li.muted { padding: var(--space-2) var(--space-3); }
   /* The figures line up under the meal's own total, left of its + button. */
   .meal .entries { margin-inline-end: 0; }
   .meal .entry { padding-inline-end: calc(var(--tap) + var(--space-3)); }
-  .list-head { display: flex; justify-content: space-between; margin-block-end: calc(var(--space-3) * -1); }
-  @media (hover: hover) { .entry:hover:not(:disabled) { background: var(--sunken); } }
+  .list-head { display: flex; justify-content: space-between; margin-block-end: calc(var(--space-3) * -1); font-size: var(--text-footnote); }
+  @media (hover: hover) { .entry:hover:not(:disabled) { background: var(--color-fill); } }
+  .entry:active:not(:disabled) { background: var(--color-fill-strong); }
 
   .search { position: relative; }
-  .search .icon { position: absolute; inset-inline-start: var(--space-3); inset-block-start: 50%; translate: 0 -50%; color: var(--ink-2); pointer-events: none; }
-  .search input { padding-inline-start: 2.6rem; border-radius: 999px; }
+  .search .icon { position: absolute; inset-inline-start: var(--space-3); inset-block-start: 50%; translate: 0 -50%; color: var(--color-label-2); pointer-events: none; }
+  .search input { padding-inline-start: 2.6rem; border-radius: var(--radius-pill); }
 
   .field { display: grid; gap: var(--space-1); min-inline-size: 0; }
-  .error-msg { display: none; color: var(--danger); font-size: 0.8125rem; }
+  .error-msg { display: none; color: var(--color-danger); font-size: var(--text-footnote); line-height: 1.125rem; }
   :user-invalid ~ .error-msg { display: block; }
-  .form-error { color: var(--danger); font-size: 0.9375rem; }
+  .form-error { color: var(--color-danger); font-size: var(--text-callout); }
   .form-error:empty { display: none; }
   .actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
   fieldset { display: grid; gap: var(--space-2); }
   fieldset label { font-weight: 450; }
   .check { display: flex; gap: var(--space-3); align-items: start; }
   .check > span { display: grid; }
-  .working { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); font-size: 0.9375rem; }
+  .working { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); font-size: var(--text-callout); }
 
-  /* Dialogs */
-  dialog { border: 0; border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: var(--space-5); inline-size: min(28rem, calc(100vw - 2rem)); max-block-size: calc(100dvh - 2rem); box-shadow: var(--shadow); overscroll-behavior: contain; }
-  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
-  dialog h1 { font-size: 1.25rem; }
-
-  dialog.sheet { padding: 0; inline-size: 100vw; max-inline-size: 100vw; block-size: calc(100dvh - 3rem); max-block-size: none; margin: auto 0 0; border-radius: var(--radius) var(--radius) 0 0; }
-  dialog.sheet[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-  @media (width >= 56rem) {
-    dialog.sheet { inline-size: 27rem; block-size: auto; margin: var(--space-3) var(--space-3) var(--space-3) auto; inset-block: 0; border-radius: var(--radius); }
-    /* The day stays readable beside the panel: adding is about what it shows. */
-    dialog.sheet::backdrop { background: rgb(0 0 0 / 0.2); }
+  /* Dialogs. On a phone every dialog docks to the bottom like an iOS sheet;
+     on a wide screen forms center as cards and .sheet becomes a side panel. */
+  dialog {
+    border: 0;
+    border-radius: var(--radius-l);
+    background: var(--color-surface);
+    color: var(--color-label);
+    padding: var(--space-5);
+    inline-size: min(28rem, calc(100vw - 2rem));
+    max-block-size: calc(100dvh - 2rem);
+    box-shadow: var(--shadow-l);
+    overscroll-behavior: contain;
   }
-  .sheet-header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); border-block-end: 1px solid var(--line); }
-  .sheet-header h1 { margin-inline-end: auto; }
+  dialog::backdrop { background: var(--color-backdrop); }
+  dialog h1 { font-size: var(--text-title-3); line-height: 1.5625rem; }
+  @media (width < 56rem) {
+    dialog:not(.sheet) {
+      inline-size: 100vw;
+      max-inline-size: 100vw;
+      margin: auto 0 0;
+      border-radius: var(--radius-l) var(--radius-l) 0 0;
+      max-block-size: calc(100dvh - 3rem);
+    }
+  }
+
+  dialog.sheet { padding: 0; inline-size: 100vw; max-inline-size: 100vw; block-size: calc(100dvh - 3rem); max-block-size: none; margin: auto 0 0; border-radius: var(--radius-l) var(--radius-l) 0 0; }
+  /* Flex column, not fixed grid rows: the grabber disappears on wide screens
+     and the scroll body must still take the remaining height. */
+  dialog.sheet[open] { display: flex; flex-direction: column; }
+  @media (width >= 56rem) {
+    dialog.sheet { inline-size: 27rem; block-size: auto; margin: var(--space-3) var(--space-3) var(--space-3) auto; inset-block: 0; border-radius: var(--radius-l); }
+    /* The day stays readable beside the panel: adding is about what it shows. */
+    dialog.sheet::backdrop { background: light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.32)); }
+  }
+  /* The grabber marks the sheet as draggable; the drag itself is wired in
+     main.js (initSheetDrag) and only exists on narrow screens. */
+  .sheet-grabber { display: none; }
+  @media (width < 56rem) {
+    .sheet-grabber { display: block; inline-size: 2.25rem; block-size: 5px; margin: var(--space-2) auto 0; border-radius: var(--radius-pill); background: var(--color-label-4); }
+  }
+  .sheet-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border-block-end: 1px solid var(--color-separator);
+    /* The header is the drag zone: no text selection or scroll chaining there. */
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  .sheet-header h1 { font-size: var(--text-headline); line-height: 1.375rem; font-weight: 650; margin-inline-end: auto; }
   .sheet-header [data-slot="meal"] { margin-inline-end: auto; }
   .sheet-header h1:has(+ [data-slot="meal"]) { margin-inline-end: 0; }
-  .sheet-header select { border-color: transparent; background: var(--sunken); border-radius: 999px; font-weight: 550; inline-size: auto; }
-  .sheet-header .icon-button { background: none; color: var(--ink-2); }
-  .sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4) var(--space-5); display: grid; align-content: start; gap: var(--space-4); }
+  .sheet-header select { border-color: transparent; background: var(--color-fill); border-radius: var(--radius-pill); font-weight: 550; inline-size: auto; }
+  /* Cancel belongs on the leading edge of a sheet's toolbar. */
+  .sheet-close { background: none; color: var(--color-accent-text); padding-inline: var(--space-2); font-weight: 500; }
+  .sheet-body { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4); display: grid; align-content: start; gap: var(--space-4); }
   #add-list { display: grid; gap: var(--space-5); }
 
-  .options h2 { font-family: var(--font); font-size: 0.8125rem; font-weight: 550; color: var(--ink-2); margin-block-end: var(--space-1); }
+  .options h2 { font-family: var(--font); font-size: var(--text-footnote); font-weight: 550; color: var(--color-label-2); text-transform: uppercase; letter-spacing: 0.02em; margin-block-end: var(--space-1); }
   .options ul { margin-inline: calc(var(--space-3) * -1); }
   .option { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--space-3); inline-size: 100%; text-align: start; background: none; border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); font-weight: 500; }
-  .option .icon { color: var(--accent); }
-  @media (hover: hover) { .option:hover:not(:disabled) { background: var(--sunken); } }
-  .free { border-block-start: 1px solid var(--line); padding-block-start: var(--space-2); }
+  .option .icon { color: var(--color-accent-text); }
+  @media (hover: hover) { .option:hover:not(:disabled) { background: var(--color-fill); } }
+  .option:active:not(:disabled) { background: var(--color-fill-strong); }
+  .free { border-block-start: 1px solid var(--color-separator); padding-block-start: var(--space-2); }
   .free[open] { display: grid; }
   .free .stack { margin-block-start: var(--space-3); gap: var(--space-3); }
 
-  .plate { border-block-start: 1px solid var(--line); background: var(--surface); padding: var(--space-3) var(--space-5) max(var(--space-4), env(safe-area-inset-bottom)); display: grid; gap: var(--space-3); box-shadow: 0 -6px 20px rgb(0 0 0 / 0.06); }
+  .plate { border-block-start: 1px solid var(--color-separator); background: var(--color-surface); padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom)); display: grid; gap: var(--space-3); box-shadow: 0 -6px 20px rgb(0 0 0 / 0.05); }
   .plate-lines { display: grid; gap: var(--space-3); max-block-size: min(40dvh, 19rem); overflow-y: auto; overscroll-behavior: contain; margin-inline: calc(var(--space-3) * -1); padding-inline: var(--space-3); }
   .plate-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-1) var(--space-2); }
   .plate-line .what { display: grid; line-height: 1.3; }
   .plate-line > .what:has(+ .icon-button) { grid-column: 1 / 3; }
   .plate-line strong { font-weight: 600; }
   .plate-line .quiet { margin-inline-end: calc(var(--space-3) * -1); }
-  .plate-line details { grid-column: 1 / -1; font-size: 0.9375rem; }
+  .plate-line details { grid-column: 1 / -1; font-size: var(--text-callout); }
   .plate-line details li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-block: var(--space-1); }
   .amount { display: inline-flex; align-items: center; position: relative; }
   .amount input { inline-size: 5rem; padding-inline: var(--space-2) 1.5rem; text-align: end; font-variant-numeric: tabular-nums; }
-  .amount .unit { position: relative; inline-size: 0; inset-inline-start: -1.15rem; color: var(--ink-2); pointer-events: none; }
-  .stepper button { display: grid; place-items: center; padding: 0; inline-size: 36px; background: none; color: var(--accent); }
-  .plate-total { font-size: 0.9375rem; }
-  .plate-total strong { font-family: var(--display); font-size: 1.125rem; }
-  .plate-total .after { display: block; color: var(--ink-2); font-size: 0.875rem; }
+  .amount .unit { position: relative; inline-size: 0; inset-inline-start: -1.15rem; color: var(--color-label-2); pointer-events: none; }
+  .stepper button { display: grid; place-items: center; padding: 0; inline-size: var(--tap); background: none; color: var(--color-accent-text); }
+  .plate-total { font-size: var(--text-callout); }
+  .plate-total strong { font-family: var(--font-display); font-size: var(--text-title-3); }
+  .plate-total .after { display: block; color: var(--color-label-2); font-size: var(--text-subhead); }
   .plate-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); }
   .plate-actions .link-button { margin-inline-end: auto; padding-inline-start: 0; }
   .plate-actions .primary:only-child { flex: 1; }
 
   /* Chat */
-  .chat-log { overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4) var(--space-5); display: grid; align-content: start; gap: var(--space-3); }
+  .chat-log { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4); display: grid; align-content: start; gap: var(--space-3); }
   .starters { display: grid; justify-items: start; gap: var(--space-2); }
   .starters button { text-align: start; }
-  .msg { max-inline-size: 90%; padding: var(--space-2) var(--space-4); border-radius: var(--radius); display: grid; gap: var(--space-2); min-inline-size: 0; }
-  .msg.user { justify-self: end; background: var(--accent-soft); }
+  .msg { max-inline-size: 90%; padding: var(--space-2) var(--space-4); border-radius: var(--radius-l); display: grid; gap: var(--space-2); min-inline-size: 0; }
+  .msg.user { justify-self: end; background: var(--color-accent-soft); border-end-end-radius: var(--space-1); }
   .msg.assistant { justify-self: start; max-inline-size: 100%; padding-inline: 0; }
   .chat-log[aria-busy="true"] .msg.assistant:last-child:empty::after { content: "…"; }
   .msg :is(ul, ol) { padding-inline-start: 1.2rem; }
-  .msg table { border-collapse: collapse; font-size: 0.875rem; }
-  .msg :is(th, td) { border-block-end: 1px solid var(--line); padding: var(--space-1) var(--space-2); text-align: start; }
+  .msg table { border-collapse: collapse; font-size: var(--text-subhead); }
+  .msg :is(th, td) { border-block-end: 1px solid var(--color-separator); padding: var(--space-1) var(--space-2); text-align: start; }
   .tool-chip { justify-self: start; }
-  .tool-chip.fail { color: var(--danger); }
-  .chat-form { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom)); border-block-start: 1px solid var(--line); align-items: end; }
-  .chat-form textarea { border-radius: 22px; padding-inline: var(--space-4); }
+  .tool-chip.fail { color: var(--color-danger); }
+  .chat-form { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom)); border-block-start: 1px solid var(--color-separator); align-items: end; }
+  .chat-form textarea { border-radius: var(--radius-l); padding-inline: var(--space-4); }
 
-  #toast { margin: 0 auto; inset-block: auto calc(4.5rem + env(safe-area-inset-bottom)); border: 0; border-radius: 999px; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5); min-block-size: var(--tap); max-inline-size: calc(100vw - 2rem); background: var(--ink); color: var(--bg); box-shadow: var(--shadow); display: flex; align-items: center; gap: var(--space-3); }
+  /* The toast floats above the tab bar, inverted like a system banner. Its
+     countdown pauses while the pointer or focus is inside it (see ui.js). */
+  #toast {
+    margin: 0 auto;
+    inset-block: auto calc(var(--tabbar-h) + var(--space-5) + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: var(--radius-l);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    min-block-size: var(--tap);
+    max-inline-size: calc(100vw - 2rem);
+    background: var(--color-toast-bg);
+    color: var(--color-toast-ink);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    box-shadow: var(--shadow-l);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-callout);
+  }
   #toast:not(:popover-open) { display: none; }
-  #toast:not(:has(button)) { padding-inline-end: var(--space-5); }
-  #toast button { min-block-size: 36px; background: color-mix(in oklab, var(--ink), var(--bg) 18%); color: inherit; }
+  #toast:not(:has(button)) { padding-inline-end: var(--space-4); }
+  #toast button { min-block-size: 36px; background: color-mix(in oklab, var(--color-toast-ink) 18%, transparent); color: inherit; }
   @media (width >= 56rem) { #toast { inset-block-end: var(--space-6); } }
 
   /* The week */
   .stats { display: grid; gap: var(--space-3); }
-  .stat { display: flex; justify-content: space-between; align-items: baseline; }
+  .stat { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
   .stat strong { font-weight: 650; }
   .week-days { display: grid; margin-inline: calc(var(--space-3) * -1); }
   .week-day { display: grid; grid-template-columns: 6.75rem 1fr 3rem; gap: var(--space-3); align-items: center; inline-size: 100%; background: none; border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); text-align: start; font-weight: 450; }
   .week-day > span:first-child { display: grid; line-height: 1.25; }
   .week-day > .num { text-align: end; }
   .week-day.today { font-weight: 700; }
-  @media (hover: hover) { .week-day:hover:not(:disabled) { background: var(--sunken); } }
-  .bar { position: relative; block-size: 12px; border-radius: 0 4px 4px 0; background: var(--sunken); }
-  .bar .fill { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--w); border-radius: 0 4px 4px 0; background: var(--kcal); }
-  .tick { display: block; inline-size: 2px; block-size: 18px; border-radius: 1px; background: var(--ink); }
-  .bar .tick { position: absolute; inset-block-start: -3px; inset-inline-start: calc(var(--at) - 2px); box-shadow: 0 0 0 1.5px var(--surface); }
+  @media (hover: hover) { .week-day:hover:not(:disabled) { background: var(--color-fill); } }
+  .week-day:active:not(:disabled) { background: var(--color-fill-strong); }
+  .bar { position: relative; block-size: 12px; border-radius: var(--radius-pill); background: var(--color-fill); }
+  .bar .fill { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--w); border-radius: var(--radius-pill); background: var(--color-kcal); }
+  .tick { display: block; inline-size: 2px; block-size: 18px; border-radius: 1px; background: var(--color-label); }
+  .bar .tick { position: absolute; inset-block-start: -3px; inset-inline-start: calc(var(--at) - 2px); box-shadow: 0 0 0 1.5px var(--color-surface); }
   .legend { display: inline-flex; align-items: center; gap: var(--space-2); }
   .legend .tick { block-size: 12px; }
 
+  /* Motion: one orchestrated moment, the sheet arriving; everything else is
+     instant. All of it yields to prefers-reduced-motion. */
   @media (prefers-reduced-motion: no-preference) {
-    dialog.sheet[open] { animation: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1); }
-    @keyframes sheet-in { from { translate: 0 3rem; opacity: 0; } }
-    @media (width >= 56rem) { @keyframes sheet-in { from { translate: 3rem 0; opacity: 0; } } }
-    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 140ms; }
+    /* On the base selector, not [open], so the close animates too; the drag
+       in main.js overrides this inline while a finger is down. */
+    dialog {
+      transition: translate var(--dur-sheet) var(--ease-sheet), opacity var(--dur-sheet) var(--ease-sheet),
+        overlay var(--dur-sheet) allow-discrete, display var(--dur-sheet) allow-discrete;
+    }
+    dialog::backdrop {
+      transition: opacity var(--dur-sheet) var(--ease-sheet), overlay var(--dur-sheet) allow-discrete, display var(--dur-sheet) allow-discrete;
+    }
+    @starting-style {
+      dialog[open] { translate: 0 3rem; opacity: 0; }
+      dialog[open]::backdrop { opacity: 0; }
+    }
+    @media (width >= 56rem) {
+      @starting-style { dialog.sheet[open] { translate: 3rem 0; opacity: 0; } }
+    }
+    #toast:popover-open { animation: toast-in var(--dur-sheet) var(--ease-sheet); }
+    @keyframes toast-in { from { translate: 0 0.75rem; opacity: 0; } }
+    button:active:not(:disabled) { scale: 0.97; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Reduce Transparency: bars and the toast go solid rather than glass. */
+  @media (prefers-reduced-transparency: reduce) {
+    .nav, #toast { background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #toast { background: var(--color-toast-bg); }
+  }
+
+  /* Windows high contrast: keep the shapes that carry grouping visible. */
+  @media (forced-colors: active) {
+    .card, .nav, dialog, .notice, .plate { border: 1px solid CanvasText; }
   }
 }
 
