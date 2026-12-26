@@ -10,15 +10,16 @@ Requires Python 3.10+.
 Installs the server **and** the skills, in every session, from any directory:
 
 ```bash
-/plugin marketplace add elias-ramzi/ClaudeCyclingMCP
+/plugin marketplace add elias-ramzi/cycling-coach-mcp
 ```
 
 ```bash
-/plugin install claude-cycling-mcp@cycling-tools
+/plugin install cycling-coach-mcp@cycling-tools
 ```
 
-Running Claude Code from a clone works too — `.claude/skills` is picked up from
-the working directory.
+Running Claude Code from a clone works too — it looks for `.claude/skills`, so
+symlink the directory the repo actually keeps: `ln -s .agents .claude`. (The
+plugin above needs no such step; its manifest points at `.agents/skills`.)
 
 ## Any MCP client — nothing extra to install
 
@@ -30,9 +31,9 @@ prompt menu at the version the server shipped with:
 ```json
 {
   "mcpServers": {
-    "claude-cycling": {
+    "cycling-coach": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/elias-ramzi/ClaudeCyclingMCP", "claude-cycling-mcp"]
+      "args": ["--from", "git+https://github.com/elias-ramzi/cycling-coach-mcp", "cycling-coach-mcp"]
     }
   }
 }
@@ -42,8 +43,8 @@ Or from a clone: `pip install -e . && python -m cycling_mcp`.
 
 ## Claude Desktop — the one-click extension
 
-Download `claude-cycling-mcp.mcpb` from the
-[latest release](https://github.com/elias-ramzi/ClaudeCyclingMCP/releases) and drag it into Claude
+Download `cycling-coach-mcp.mcpb` from the
+[latest release](https://github.com/elias-ramzi/cycling-coach-mcp/releases) and drag it into Claude
 Desktop. The server itself is fetched by `uvx` on first run, so you need `uv` and Python 3.10+ on
 the machine.
 
@@ -59,7 +60,7 @@ The prompts above already work once the server is connected. To also get the
 skill on its own — upload the skills to your Claude account:
 
 ```bash
-cd .claude/skills && for s in */; do zip -r "${s%/}.zip" "$s"; done
+cd .agents/skills && for s in */; do zip -r "${s%/}.zip" "$s"; done
 ```
 
 Then in Claude, **Customize → Skills → +**, and upload one `.zip` per skill.

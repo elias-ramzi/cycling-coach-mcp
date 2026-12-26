@@ -102,8 +102,8 @@ def build_options(session_id: str | None, today: str):
     package_root = str(Path(__file__).resolve().parents[2])
     inherited = os.environ.get("PYTHONPATH")
     env = {"PYTHONPATH": os.pathsep.join(filter(None, [package_root, inherited]))}
-    if os.environ.get("CLAUDE_CYCLING_DB"):
-        env["CLAUDE_CYCLING_DB"] = os.environ["CLAUDE_CYCLING_DB"]
+    if os.environ.get("CYCLING_COACH_DB"):
+        env["CYCLING_COACH_DB"] = os.environ["CYCLING_COACH_DB"]
     return ClaudeAgentOptions(
         system_prompt=system_prompt(today),
         mcp_servers={

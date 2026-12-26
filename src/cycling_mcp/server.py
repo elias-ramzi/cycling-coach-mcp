@@ -11,7 +11,7 @@ targets computed from the athlete's profile *and* that date's training.
 Neither layer makes a network call or holds a credential. Activities reach this
 server because the model fetched them from the Garmin MCP and passed them in;
 uploads leave it the same way, through the bundled skills, with a human in the
-loop — see `.claude/skills/garmin-upload`, `mywhoosh-upload`, `coaching` and `nutrition`.
+loop — see `.agents/skills/garmin-upload`, `mywhoosh-upload`, `coaching` and `nutrition`.
 
 Filesystem access is limited to the coaching database and to explicit `out_path`
 writes. `server_info` reports where that database is.
@@ -60,9 +60,9 @@ def _build_server():
     an unversioned handshake rather than failing to start.
     """
     try:
-        return _Server("claude-cycling-mcp", version=__version__)
+        return _Server("cycling-coach-mcp", version=__version__)
     except TypeError:
-        return _Server("claude-cycling-mcp")
+        return _Server("cycling-coach-mcp")
 
 
 app = _build_server()
@@ -785,7 +785,7 @@ def server_info() -> str:
     skills = load_skills()
     return _dump(
         {
-            "name": "claude-cycling-mcp",
+            "name": "cycling-coach-mcp",
             "version": __version__,
             "package_path": str(Path(__file__).resolve().parent),
             "python": sys.version.split()[0],
@@ -829,8 +829,9 @@ def get_skill(name: str | None = None) -> str:
     Omit `name` to list what is available. Pass a name to get that skill's full
     instructions, which you should then follow step by step.
 
-    Why this exists: the same procedures ship as `.claude/skills` (which only
-    Claude Code reads) and as MCP prompts (which a human must pick from a menu).
+    Why this exists: the same procedures ship as `.agents/skills` (which only a
+    client that reads that directory loads) and as MCP prompts (which a human
+    must pick from a menu).
     Neither route lets a model retrieve a procedure it has just been asked for,
     which is what this tool is for.
 
@@ -2365,10 +2366,11 @@ def week_summary(start: str, end: str) -> str:
 def _register_skill_prompts() -> list[str]:
     """Offer each bundled skill as an MCP prompt.
 
-    `.claude/skills` is a Claude Code mechanism, so this is how the same
-    procedures reach Claude Desktop and other MCP clients — shipped with the
-    server rather than uploaded per user. Unlike a real skill these are
-    user-invoked: the client lists them and the human picks one.
+    The bundled skills live in `.agents/skills`, which most MCP clients never
+    read, so this is how the same procedures reach Claude Desktop and other MCP
+    clients — shipped with the server rather than uploaded per user. Unlike a
+    real skill these are user-invoked: the client lists them and the human picks
+    one.
 
     The prompt name matches the skill slug so it reads the same everywhere.
     """

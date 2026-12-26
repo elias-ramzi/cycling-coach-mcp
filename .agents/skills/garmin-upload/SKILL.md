@@ -13,7 +13,7 @@ description: >-
 
 # Uploading a cycling workout to Garmin Connect
 
-Render the session with the ClaudeCyclingMCP server, upload it with the Garmin
+Render the session with the cycling-coach-mcp server, upload it with the Garmin
 MCP, then **verify it by fetching it back**. A workout that uploads without
 error can still be stored wrong, and nothing tells you when that happens.
 

@@ -1,4 +1,4 @@
-# ClaudeCyclingMCP
+# cycling-coach-mcp
 
 **Describe a structured cycling session once. Get a valid MyWhoosh `.zwo` and a valid Garmin
 Connect workout out of it.**
@@ -37,13 +37,13 @@ rather than trusting a success response.
 
 ## Highlights
 
-- 📝 **One hand-readable spec** — flat JSON with `steady`, `ramp`, `free` and `repeat` blocks. Power is explicit: `power_w` or `power_pct`, never guessed from magnitude ([spec format](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/spec-format.md)).
+- 📝 **One hand-readable spec** — flat JSON with `steady`, `ramp`, `free` and `repeat` blocks. Power is explicit: `power_w` or `power_pct`, never guessed from magnitude ([spec format](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/spec-format.md)).
 - 📊 **See the session before you build it** — `describe_spec` prints a block table with computed watts, elapsed time, NP, IF, TSS and kJ.
 - ✅ **Validation that catches the real mistakes** — swapped watts/percentages, zero durations, flat ramps, nested repeats, and typo'd keys like `powr_w` that would otherwise pass in silence.
-- 🚴 **Two renderers, one source** — `.zwo` for MyWhoosh and a Garmin `upload_workout` payload, each pinned to a platform quirk that was expensive to learn ([format notes](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/tools.md#format-notes)).
+- 🚴 **Two renderers, one source** — `.zwo` for MyWhoosh and a Garmin `upload_workout` payload, each pinned to a platform quirk that was expensive to learn ([format notes](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/tools.md#format-notes)).
 - 🔍 **Verification, not optimism** — compare a Garmin upload against what was actually stored, and a MyWhoosh import against the scraped builder header, including a pre-import snapshot that catches a silent no-op.
-- 🏋️ **A coach, not just a renderer** — a local file of profile, dated FTP/weight/HR, objectives, imported rides and planned sessions, with TSS, CTL/ATL/TSB and plan-vs-actual computed from it ([the coach layer](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/coaching.md)).
-- 🥗 **Nutrition on the same file** — an ingredient base, standard meals and a per-ingredient food log, with calorie targets computed from BMR **and that day's actual training** — a big session is not a deficit day ([the nutrition layer](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/nutrition.md)).
+- 🏋️ **A coach, not just a renderer** — a local file of profile, dated FTP/weight/HR, objectives, imported rides and planned sessions, with TSS, CTL/ATL/TSB and plan-vs-actual computed from it ([the coach layer](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/coaching.md)).
+- 🥗 **Nutrition on the same file** — an ingredient base, standard meals and a per-ingredient food log, with calorie targets computed from BMR **and that day's actual training** — a big session is not a deficit day ([the nutrition layer](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/nutrition.md)).
 - 🔐 **No credentials, ever** — the server never uploads and holds no tokens. Its only side effects are its own database and the file you ask for with `out_path`.
 - 🧩 **Bundled skills** — Garmin upload-and-verify, a browser-driven MyWhoosh import that reads MyWhoosh's own FTP before rendering, and generic cycling-coach and nutrition procedures.
 
@@ -55,11 +55,11 @@ Requires Python 3.10+.
 from any directory:
 
 ```bash
-/plugin marketplace add elias-ramzi/ClaudeCyclingMCP
+/plugin marketplace add elias-ramzi/cycling-coach-mcp
 ```
 
 ```bash
-/plugin install claude-cycling-mcp@cycling-tools
+/plugin install cycling-coach-mcp@cycling-tools
 ```
 
 **Any MCP client** — register the server; the bundled skills travel with it as MCP prompts:
@@ -67,24 +67,24 @@ from any directory:
 ```json
 {
   "mcpServers": {
-    "claude-cycling": {
+    "cycling-coach": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/elias-ramzi/ClaudeCyclingMCP", "claude-cycling-mcp"]
+      "args": ["--from", "git+https://github.com/elias-ramzi/cycling-coach-mcp", "cycling-coach-mcp"]
     }
   }
 }
 ```
 
-**Claude Desktop** — drag `claude-cycling-mcp.mcpb` from the
-[latest release](https://github.com/elias-ramzi/ClaudeCyclingMCP/releases) onto the app.
+**Claude Desktop** — drag `cycling-coach-mcp.mcpb` from the
+[latest release](https://github.com/elias-ramzi/cycling-coach-mcp/releases) onto the app.
 
 Full details, including how to upload the skills to your Claude account so the model reaches for
-them on its own: [Installing](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/install.md).
+them on its own: [Installing](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/install.md).
 
 ## What you can do
 
 Once connected, describe a session and ask Claude to build it. It drives these
-[tools](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/tools.md):
+[tools](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/tools.md):
 
 - **Write a spec** — `spec_schema` hands the model the schema and the authoring notes, so the JSON comes out valid the first time.
 - **Check it** — `validate_spec` for errors and warnings, `describe_spec` for the block-by-block table with NP/IF/TSS.
@@ -92,29 +92,29 @@ Once connected, describe a session and ask Claude to build it. It drives these
 - **Verify before you upload** — `check_garmin_payload` compares the payload you composed against the digest the renderer issued, and returns a checklist for confirming by eye.
 - **Verify after** — `verify_garmin_upload` diffs what Garmin returns against what was sent; `verify_mywhoosh_import` does the same for the scraped MyWhoosh builder header.
 
-One thing worth reading before your first workout: [**On FTP**](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/spec-format.md#on-ftp) — the
+One thing worth reading before your first workout: [**On FTP**](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/spec-format.md#on-ftp) — the
 two platforms consume FTP at different times, and getting it wrong on the MyWhoosh side is silent.
 
 ## Skills
 
-Four bundled procedures in [`.claude/skills/`](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/.claude/skills), triggering on how someone
+Four bundled procedures in [`.agents/skills/`](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/.agents/skills), triggering on how someone
 actually describes what they want — "create", "add", "send", "put it on", "what am I doing this
 week" — not only on "upload":
 
-- **[`garmin-upload`](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/.claude/skills/garmin-upload/SKILL.md)** — renders, uploads via the Garmin MCP, then fetches the workout back and compares it against what was sent. Offers to schedule it.
-- **[`mywhoosh-upload`](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/.claude/skills/mywhoosh-upload/SKILL.md)** — drives the MyWhoosh builder through Claude in Chrome, since there is no API. It reads MyWhoosh's FTP out of the builder *before* rendering, so the fractions are right by construction, and stops for explicit confirmation before the export — which spends a finite slot credit.
-- **[`coaching`](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/.claude/skills/coaching/SKILL.md)** — how to coach with the tools below: the onboarding interview driven by whatever the profile is still missing, the weekly loop (read reality, compare to plan, then write it), and the adaptation rules that make it a plan rather than a template. Generic — it carries no athlete's facts.
-- **[`nutrition`](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/.claude/skills/nutrition/SKILL.md)** — seeding a food base from whatever the athlete already tracks, the daily logging loop where "can I eat X?" is answered by subtraction rather than by a yes or no, and why a big session is not a deficit day. Equally generic: the athlete's own foods, portions and preparation quirks live in their database, not in the skill.
+- **[`garmin-upload`](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/.agents/skills/garmin-upload/SKILL.md)** — renders, uploads via the Garmin MCP, then fetches the workout back and compares it against what was sent. Offers to schedule it.
+- **[`mywhoosh-upload`](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/.agents/skills/mywhoosh-upload/SKILL.md)** — drives the MyWhoosh builder through Claude in Chrome, since there is no API. It reads MyWhoosh's FTP out of the builder *before* rendering, so the fractions are right by construction, and stops for explicit confirmation before the export — which spends a finite slot credit.
+- **[`coaching`](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/.agents/skills/coaching/SKILL.md)** — how to coach with the tools below: the onboarding interview driven by whatever the profile is still missing, the weekly loop (read reality, compare to plan, then write it), and the adaptation rules that make it a plan rather than a template. Generic — it carries no athlete's facts.
+- **[`nutrition`](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/.agents/skills/nutrition/SKILL.md)** — seeding a food base from whatever the athlete already tracks, the daily logging loop where "can I eat X?" is answered by subtraction rather than by a yes or no, and why a big session is not a deficit day. Equally generic: the athlete's own foods, portions and preparation quirks live in their database, not in the skill.
 
 Each step states what it expects to see, so a run that breaks after a platform redesign reports
 which assumption failed instead of quietly producing nothing.
 
-How a skill reaches your client, and what each needs to actually run: [Skills](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/skills.md).
+How a skill reaches your client, and what each needs to actually run: [Skills](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/skills.md).
 
 ## Coaching
 
 The renderer half of this server is stateless. The coach layer is not: it keeps the athlete's file
-in a local SQLite database at **`~/.claude-cycling/coach.db`** (override with `CLAUDE_CYCLING_DB`),
+in a local SQLite database at **`~/.cycling-coach/coach.db`** (override with `CYCLING_COACH_DB`),
 created on the first coaching call with nothing to set up. `server_info` reports its path, whether
 it exists, and its schema version — without creating it.
 
@@ -156,7 +156,7 @@ cannot blank its normalised power. A trainer ride arriving as `virtual_ride` is 
 cycling.
 
 Full detail — the schema, the formulas and their limits, the timezone rule: [the coach
-layer](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/coaching.md).
+layer](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/coaching.md).
 
 ## Nutrition
 
@@ -199,21 +199,21 @@ on one day: `week_summary` reads it on the weekly average and on the 7-day movin
 weigh-ins, because day-to-day weight is water, glycogen and salt.
 
 Full detail — the schema, the target formula, the freeze rule: [the nutrition
-layer](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/nutrition.md).
+layer](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/nutrition.md).
 
 ## Documentation
 
-- [Spec format](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/spec-format.md) — every field, the block types, and how FTP is consumed by each platform.
-- [Tools](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/tools.md) — the full tool reference, plus the `.zwo` and Garmin format rules the renderers are pinned to.
-- [The coach layer](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/coaching.md) — the database, the model-mediated ingestion flow, and every formula with its limits.
-- [The nutrition layer](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/nutrition.md) — the food base, the freeze rule, and how a calorie target is derived from the day's training.
-- [Cuisine, the nutrition web UI](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/web.md) — log food from a phone, estimate a plate, plan dinner, and a coach chat over the same database.
-- [Garmin schema provenance](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/garmin-schema.md) — what the payload shape was derived against, the two silent-failure findings, and verification status.
-- [Skills](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/skills.md) — what each bundled skill does, and the two ways one runs.
-- [Testing](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/testing.md) — the offline gate and the live Garmin round-trip.
-- [CLAUDE.md](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/CLAUDE.md) — architecture, and the platform quirks that are load-bearing.
-- [CONTRIBUTING.md](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/CONTRIBUTING.md) — how to propose a change, and the two project-specific rules.
-- [docs/versioning.md](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/versioning.md) · [CHANGELOG.md](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/CHANGELOG.md) · [SECURITY.md](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/SECURITY.md)
+- [Spec format](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/spec-format.md) — every field, the block types, and how FTP is consumed by each platform.
+- [Tools](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/tools.md) — the full tool reference, plus the `.zwo` and Garmin format rules the renderers are pinned to.
+- [The coach layer](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/coaching.md) — the database, the model-mediated ingestion flow, and every formula with its limits.
+- [The nutrition layer](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/nutrition.md) — the food base, the freeze rule, and how a calorie target is derived from the day's training.
+- [Cuisine, the nutrition web UI](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/web.md) — log food from a phone, estimate a plate, plan dinner, and a coach chat over the same database.
+- [Garmin schema provenance](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/garmin-schema.md) — what the payload shape was derived against, the two silent-failure findings, and verification status.
+- [Skills](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/skills.md) — what each bundled skill does, and the two ways one runs.
+- [Testing](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/testing.md) — the offline gate and the live Garmin round-trip.
+- [AGENTS.md](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/AGENTS.md) — architecture, and the platform quirks that are load-bearing.
+- [CONTRIBUTING.md](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/CONTRIBUTING.md) — how to propose a change, and the two project-specific rules.
+- [docs/versioning.md](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/versioning.md) · [CHANGELOG.md](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/CHANGELOG.md) · [SECURITY.md](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/SECURITY.md)
 
 ## Development
 
@@ -226,7 +226,7 @@ ruff check . && ruff format --check . && pytest
 ```
 
 The offline suite is hermetic and needs no credentials. The live Garmin round-trip is deselected
-by default — see [Testing](https://github.com/elias-ramzi/ClaudeCyclingMCP/blob/main/docs/testing.md).
+by default — see [Testing](https://github.com/elias-ramzi/cycling-coach-mcp/blob/main/docs/testing.md).
 
 ## License
 

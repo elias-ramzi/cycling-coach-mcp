@@ -5,10 +5,10 @@
     "name": "Elias Ramzi",
     "email": "elias.ramzi@gmail.com"
   },
-  "description": "Structured cycling workouts for Claude — the ClaudeCyclingMCP server bundled with its MyWhoosh and Garmin upload skills.",
+  "description": "Structured cycling workouts for Claude — the cycling-coach-mcp server bundled with its MyWhoosh and Garmin upload skills.",
   "plugins": [
     {
-      "name": "claude-cycling-mcp",
+      "name": "cycling-coach-mcp",
       "source": ".",
       "description": "Describe a bike session once; render it to a MyWhoosh .zwo and a Garmin Connect workout. Includes the skills that upload to each platform and verify the result.",
       "version": "0.3.0",
@@ -16,8 +16,8 @@
         "name": "Elias Ramzi",
         "email": "elias.ramzi@gmail.com"
       },
-      "homepage": "https://github.com/elias-ramzi/ClaudeCyclingMCP",
-      "repository": "https://github.com/elias-ramzi/ClaudeCyclingMCP",
+      "homepage": "https://github.com/elias-ramzi/cycling-coach-mcp",
+      "repository": "https://github.com/elias-ramzi/cycling-coach-mcp",
       "license": "MIT",
       "keywords": ["cycling", "workout", "zwo", "mywhoosh", "garmin", "mcp"]
     }

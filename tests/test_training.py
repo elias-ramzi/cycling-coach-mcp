@@ -561,8 +561,8 @@ def test_real_number_accepts_a_large_finite_value_and_a_negative_one():
     assert real_number(-1.5, "x") == -1.5
 
 
-def test_claude_md_lists_every_training_helper_the_other_modules_import():
-    """CLAUDE.md promises "a new one of these belongs here": a helper that two of the
+def test_agents_md_lists_every_training_helper_the_other_modules_import():
+    """AGENTS.md promises "a new one of these belongs here": a helper that two of the
     consuming modules import from `training.py` is shared vocabulary, and the module table
     is where a contributor looks to find out it exists before defining a second copy."""
     import ast
@@ -583,10 +583,10 @@ def test_claude_md_lists_every_training_helper_the_other_modules_import():
 
     rows = [
         line
-        for line in (root / "CLAUDE.md").read_text("utf-8").splitlines()
+        for line in (root / "AGENTS.md").read_text("utf-8").splitlines()
         if line.startswith("| `training.py` |")
     ]
     assert len(rows) == 1
     missing = sorted(name for name in shared if f"`{name}`" not in rows[0])
-    assert not missing, f"CLAUDE.md's training.py row does not name: {missing}"
+    assert not missing, f"AGENTS.md's training.py row does not name: {missing}"
     assert "`format_duration_or`" in rows[0]  # the coach-only exception the row spells out

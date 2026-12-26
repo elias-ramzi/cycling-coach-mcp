@@ -5,7 +5,7 @@
 Please **do not** open a public issue for security problems.
 
 Use GitHub's private reporting:
-[**Security → Report a vulnerability**](https://github.com/elias-ramzi/ClaudeCyclingMCP/security/advisories/new),
+[**Security → Report a vulnerability**](https://github.com/elias-ramzi/cycling-coach-mcp/security/advisories/new),
 which opens an advisory visible only to the maintainers.
 
 Include, where possible: the affected version or commit, your OS and Python version, steps to

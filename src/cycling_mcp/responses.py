@@ -50,7 +50,7 @@ def call(function, **kwargs) -> dict:
         return {"ok": False, "error": str(exc)}
     except sqlite3.Error as exc:
         # A database that cannot be read is the caller's problem to act on —
-        # usually a CLAUDE_CYCLING_DB pointing somewhere unexpected. Thrown
+        # usually a CYCLING_COACH_DB pointing somewhere unexpected. Thrown
         # across the tool boundary it arrives as an unstructured error with no
         # indication of which database it was talking about.
         return {

@@ -150,7 +150,7 @@ class Workout:
     name: str
     ftp: int
     nodes: list[Node]
-    author: str = "ClaudeCyclingMCP"
+    author: str = "cycling-coach-mcp"
     description: str = ""
     filename: str | None = None
     # None means no explicit override; the Garmin renderer then bands by role.
@@ -607,7 +607,7 @@ def validate_spec(spec: Any) -> tuple[Workout | None, list[str], list[str]]:
         name=name or "",
         ftp=int(ftp or 0),
         nodes=nodes,
-        author=author or "ClaudeCyclingMCP",
+        author=author or "cycling-coach-mcp",
         description=description or "",
         filename=filename,
         target_band_pct=band,

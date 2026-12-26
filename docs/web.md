@@ -5,9 +5,9 @@ with screens for the parts that are quicker to tap than to type. It reads and wr
 database as the MCP server, through the same functions.
 
 ```bash
-pip install "claude-cycling-mcp[web]"
-claude-cycling-web              # http://127.0.0.1:8765, this machine only
-claude-cycling-web --lan        # the home network too, behind a token (URL + QR code printed)
+pip install "cycling-coach-mcp[web]"
+cycling-coach-web              # http://127.0.0.1:8765, this machine only
+cycling-coach-web --lan        # the home network too, behind a token (URL + QR code printed)
 ```
 
 ## What it does
@@ -17,7 +17,7 @@ claude-cycling-web --lan        # the home network too, behind a token (URL + QR
 | **Jour** | What is left today (kcal, protein, fibre) and the four meals. Each meal has a **+** that opens the add panel already set to that meal; an empty meal offers the saved meal you keep for it, in one tap. Tap an entry to change or delete it, or a logged meal's name to move or delete it whole. |
 | **Semaine** | The daily averages against target (days with nothing logged are left out, not counted as zero), each day's calories against its target, the weight and its trend. |
 | **Aliments** | The food base and saved meals: add, edit, delete. A food that a logged day or a saved meal uses cannot be deleted, and the refusal says so. |
-| **Coach** | A chat from every screen: "what can I eat tonight?", "I had a croissant", "plan my dinner". It follows the [nutrition skill](../.claude/skills/nutrition/SKILL.md) and calls the tools itself, so what it logs shows up on the page. |
+| **Coach** | A chat from every screen: "what can I eat tonight?", "I had a croissant", "plan my dinner". It follows the [nutrition skill](../.agents/skills/nutrition/SKILL.md) and calls the tools itself, so what it logs shows up on the page. |
 
 **The add panel** lists saved meals, the foods you log most (with the amount you last ate) and the
 rest of the base, with one search over all of it. Picking something puts it on the plate, where you
@@ -84,7 +84,7 @@ or localhost. Over plain HTTP on the LAN the app works fully, except that it can
 For HTTPS, pass a certificate:
 
 ```bash
-claude-cycling-web --lan --cert cert.pem --key key.pem   # e.g. from mkcert or `tailscale cert`
+cycling-coach-web --lan --cert cert.pem --key key.pem   # e.g. from mkcert or `tailscale cert`
 ```
 
 The service worker caches the app shell only, never data. Offline, the app shows that it is
@@ -113,7 +113,7 @@ Python, such as a small VPS. The shared hosting behind `elias-ramzi.fr` serves P
 only, and can't proxy a path to another machine. These are already in place for that move:
 - **`--root-path`** for serving behind a reverse proxy. Every URL in the page is relative.
 - **One auth hook**, `web/auth.py`. A GitHub sign-in backend replaces the LAN token there.
-- **`CLAUDE_CYCLING_DB`** sets the database path, and **`CLAUDE_CODE_OAUTH_TOKEN`** (from
+- **`CYCLING_COACH_DB`** sets the database path, and **`CLAUDE_CODE_OAUTH_TOKEN`** (from
   `claude setup-token`) lets the chat run without an interactive login.
 
 **Still to decide:** where the database lives. Once it is on the server, the MCP server Claude uses

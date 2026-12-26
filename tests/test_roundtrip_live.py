@@ -42,13 +42,13 @@ from cycling_mcp.verify import (
 pytestmark = pytest.mark.live
 
 GOLDEN = Path(__file__).parent / "golden"
-WORKOUT_NAME = "ClaudeCyclingMCP_test_roundtrip"
+WORKOUT_NAME = "cycling-coach-mcp_test_roundtrip"
 
 
 @pytest.fixture(scope="module")
 def client():
     garminconnect = pytest.importorskip(
-        "garminconnect", reason="pip install 'claude-cycling-mcp[live]'"
+        "garminconnect", reason="pip install 'cycling-coach-mcp[live]'"
     )
     tokens = os.environ.get("GARMINTOKENS", os.path.expanduser("~/.garminconnect"))
     if not Path(tokens).exists():

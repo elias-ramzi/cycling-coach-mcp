@@ -1,7 +1,7 @@
 """Load the bundled skills so the server can offer them as MCP prompts.
 
-`.claude/skills` is read by Claude Code alone. Exposing the same `SKILL.md`
-bodies as MCP prompts is how they reach every other client — Claude Desktop,
+The skills live in `.agents/skills` in the repository. Exposing their `SKILL.md`
+bodies as MCP prompts is how they reach every client — Claude Desktop,
 Cursor — without anyone uploading anything: they travel with the server.
 
 The prompts carry instructions, nothing more. The server still has no upload
@@ -59,7 +59,7 @@ def _skills_dir() -> Path:
     if packaged.is_dir():
         return packaged
 
-    return Path(__file__).resolve().parents[2] / ".claude" / "skills"
+    return Path(__file__).resolve().parents[2] / ".agents" / "skills"
 
 
 def parse_frontmatter(block: str) -> dict[str, str]:
@@ -141,7 +141,7 @@ def load_skills(directory: Path | None = None) -> list[Skill]:
     try:
         entries = sorted(entry for entry in root.iterdir() if entry.is_dir())
     except OSError as exc:
-        print(f"[claude-cycling-mcp] skills not loaded from {root}: {exc}", file=sys.stderr)
+        print(f"[cycling-coach-mcp] skills not loaded from {root}: {exc}", file=sys.stderr)
         return []
 
     skills: list[Skill] = []
@@ -154,7 +154,7 @@ def load_skills(directory: Path | None = None) -> list[Skill]:
         skill = parse_skill(text)
         if skill is None:
             print(
-                f"[claude-cycling-mcp] skipped {path}: missing name/description frontmatter",
+                f"[cycling-coach-mcp] skipped {path}: missing name/description frontmatter",
                 file=sys.stderr,
             )
             continue

@@ -23,7 +23,7 @@ COOKIE = "cuisine_session"
 
 
 def token_path() -> Path:
-    # Beside the database by default, so a CLAUDE_CYCLING_DB pointing at a
+    # Beside the database by default, so a CYCLING_COACH_DB pointing at a
     # scratch copy also gets a scratch token rather than reusing the real one.
     from ..store import db_path
 

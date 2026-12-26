@@ -7,7 +7,7 @@ cost. Eighteen tools, no network, nothing uploaded anywhere.
 The division of labour is the whole design. **The server does every gram of the arithmetic** — macro
 sums, running totals, BMR, the day's remainder, the weekly average — so nothing above it ever adds
 food up in its head. A plausible calorie total is worse than none, because nobody checks it. The
-coaching over the answers lives in the bundled [`nutrition` skill](../.claude/skills/nutrition/SKILL.md),
+coaching over the answers lives in the bundled [`nutrition` skill](../.agents/skills/nutrition/SKILL.md),
 which is instructions for a model and carries no athlete's facts.
 
 ## Why it shares the training database

@@ -49,8 +49,8 @@ def test_marketplace_entry_matches(version):
     marketplace = json.loads(
         (ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8")
     )
-    entries = [p for p in marketplace["plugins"] if p["name"] == "claude-cycling-mcp"]
-    assert entries, "claude-cycling-mcp is missing from marketplace.json"
+    entries = [p for p in marketplace["plugins"] if p["name"] == "cycling-coach-mcp"]
+    assert entries, "cycling-coach-mcp is missing from marketplace.json"
     assert entries[0]["version"] == version
 
 
@@ -115,5 +115,5 @@ def test_the_mcpb_manifest_lists_every_bundled_skill_as_a_prompt():
 
     manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
     listed = sorted(prompt["name"] for prompt in manifest["prompts"])
-    bundled = sorted(skill.name for skill in load_skills(ROOT / ".claude" / "skills"))
+    bundled = sorted(skill.name for skill in load_skills(ROOT / ".agents" / "skills"))
     assert listed == bundled

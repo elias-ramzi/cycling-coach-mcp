@@ -59,7 +59,7 @@ jobs:
           # Read from the repo rather than hardcoding: a list written out here
           # is a second place to remember, and adding a skill broke this job
           # rather than the change that should have carried it.
-          EXPECTED_SKILLS=$(ls .claude/skills | sort | paste -sd, -)
+          EXPECTED_SKILLS=$(ls .agents/skills | sort | paste -sd, -)
           cd /tmp
           EXPECTED_SKILLS="$EXPECTED_SKILLS" /tmp/smoke/bin/python - <<'PY'
           import asyncio

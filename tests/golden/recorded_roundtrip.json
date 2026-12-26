@@ -10,7 +10,7 @@
     "with id 6 / 'power.between' came back as 'pace.zone' — see docs/garmin-schema.md."
   ],
   "sent": {
-    "workoutName": "ClaudeCyclingMCP_test_id2",
+    "workoutName": "cycling-coach-mcp_test_id2",
     "sportType": { "sportTypeId": 2, "sportTypeKey": "cycling" },
     "description": "Schema probe id2. Safe to delete.",
     "workoutSegments": [
@@ -78,7 +78,7 @@
   },
   "fetched": {
     "id": 1662671772,
-    "name": "ClaudeCyclingMCP_test_id2",
+    "name": "cycling-coach-mcp_test_id2",
     "sport": "cycling",
     "created_date": "2026-08-12T15:10:37.0",
     "updated_date": "2026-08-12T15:10:37.0",

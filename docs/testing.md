@@ -19,9 +19,9 @@ off the implementation, spec validation on save, compliance against a fixture
 plan-and-laps pair, and the migration walk from an empty database and from one
 left at schema v1.
 
-**Every test that touches the database points `CLAUDE_CYCLING_DB` at a `tmp_path`.**
+**Every test that touches the database points `CYCLING_COACH_DB` at a `tmp_path`.**
 The suite is hermetic: a run must never create or modify the real
-`~/.claude-cycling/coach.db`, which is somebody's actual training log. The stdio
+`~/.cycling-coach/coach.db`, which is somebody's actual training log. The stdio
 tests pass the same variable into the subprocess.
 
 The golden fixture is the 70-minute sweet-spot session in the
@@ -36,7 +36,7 @@ pip install -e ".[live]" && pytest -m live
 ```
 
 It needs the Garmin tokens the Garmin MCP already stores (`GARMINTOKENS`, or
-`~/.garminconnect`). It creates a workout named `ClaudeCyclingMCP_test_*` and
+`~/.garminconnect`). It creates a workout named `cycling-coach-mcp_test_*` and
 deletes it afterwards, including on failure. No credentials live in this repo.
 
 

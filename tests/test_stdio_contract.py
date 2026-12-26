@@ -294,7 +294,7 @@ def coach_client(tmp_path_factory):
 def test_even_the_plain_client_never_sees_the_real_database(client):
     """The `client` fixture sets no database path of its own, and `server_info`
     opens whatever the server resolves — which used to be the author's real
-    `~/.claude-cycling/coach.db` (its `-shm` file changed on every suite run).
+    `~/.cycling-coach/coach.db` (its `-shm` file changed on every suite run).
     `tests/conftest.py` points the whole session at a scratch path instead."""
     from cycling_mcp.store import DEFAULT_DB_PATH
 

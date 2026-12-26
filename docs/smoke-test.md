@@ -13,7 +13,7 @@ Run it in a **new chat**, so you get the current connector set rather than one c
 ## The prompt
 
 ```text
-Use the claude-cycling MCP server for all of this. Do not hand-write any
+Use the cycling-coach MCP server for all of this. Do not hand-write any
 JSON, and do not upload anything to Garmin or MyWhoosh.
 
 My FTP is 255 W. Build a workout named exactly "Sweet Spot 3x10", with
@@ -63,7 +63,7 @@ Neither is guessable, so getting them right proves the tools ran rather than the
 Check whether a request ever reached it:
 
 ```bash
-grep "Message from client" ~/Library/Logs/Claude/mcp-server-claude-cycling.log | tail -3
+grep "Message from client" ~/Library/Logs/Claude/mcp-server-cycling-coach.log | tail -3
 ```
 
 If there is no recent line, nothing was sent and restarting the server will not help — the

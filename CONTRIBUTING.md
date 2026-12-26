@@ -52,7 +52,7 @@ pip install -e ".[live]" && pytest -m live
 ```
 
 It needs the Garmin tokens the Garmin MCP already stores (`GARMINTOKENS`, or `~/.garminconnect`).
-It creates a workout named `ClaudeCyclingMCP_test_*` and deletes it afterwards, including on failure.
+It creates a workout named `cycling-coach-mcp_test_*` and deletes it afterwards, including on failure.
 
 ## Working on the MyWhoosh skill
 

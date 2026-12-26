@@ -27,10 +27,33 @@ def test_env_var_overrides_the_default_location(db):
     assert store.db_path() == db
 
 
-def test_default_location_is_under_the_home_directory(monkeypatch):
+def test_default_location_is_under_the_home_directory(monkeypatch, tmp_path):
     monkeypatch.delenv(store.ENV_DB_PATH, raising=False)
+    monkeypatch.delenv(store.LEGACY_ENV_DB_PATH, raising=False)
+    # The author's machine holds a pre-rename database; the default-location
+    # rule is about a machine with neither, so move the legacy path aside.
+    monkeypatch.setattr(store, "LEGACY_DEFAULT_DB_PATH", tmp_path / "absent" / "coach.db")
     assert store.db_path() == store.DEFAULT_DB_PATH
     assert store.db_path().name == "coach.db"
+
+
+def test_the_pre_rename_location_is_used_when_the_new_one_is_absent(monkeypatch, tmp_path):
+    """An upgrade must not strand an athlete's log at the old path."""
+    monkeypatch.delenv(store.ENV_DB_PATH, raising=False)
+    monkeypatch.delenv(store.LEGACY_ENV_DB_PATH, raising=False)
+    legacy = tmp_path / "old" / "coach.db"
+    legacy.parent.mkdir(parents=True)
+    legacy.touch()
+    monkeypatch.setattr(store, "LEGACY_DEFAULT_DB_PATH", legacy)
+    monkeypatch.setattr(store, "DEFAULT_DB_PATH", tmp_path / "new" / "coach.db")
+    assert store.db_path() == legacy
+
+
+def test_the_pre_rename_env_var_is_still_honoured(monkeypatch, tmp_path):
+    monkeypatch.delenv(store.ENV_DB_PATH, raising=False)
+    legacy_override = tmp_path / "elsewhere.db"
+    monkeypatch.setenv(store.LEGACY_ENV_DB_PATH, str(legacy_override))
+    assert store.db_path() == legacy_override
 
 
 def test_db_path_does_not_create_anything(db):

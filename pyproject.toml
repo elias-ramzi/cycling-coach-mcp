@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "claude-cycling-mcp"
+name = "cycling-coach-mcp"
 version = "0.3.0"
 description = "Author a structured cycling workout once; render it to MyWhoosh .zwo and Garmin Connect JSON."
 readme = "README.md"
@@ -38,7 +38,7 @@ dev = [
     "starlette>=0.40",
     "httpx>=0.27",
 ]
-# Cuisine, the nutrition web UI (`claude-cycling-web`). Optional: the MCP server
+# Cuisine, the nutrition web UI (`cycling-coach-web`). Optional: the MCP server
 # itself needs none of it, and keeps its rule of no network.
 web = [
     "starlette>=0.40",
@@ -49,21 +49,21 @@ web = [
 live = ["garminconnect>=0.2.25"]  # only for the live Garmin round-trip test
 
 [project.scripts]
-claude-cycling-mcp = "cycling_mcp.server:main"
-claude-cycling-web = "cycling_mcp.web.__main__:main"
+cycling-coach-mcp = "cycling_mcp.server:main"
+cycling-coach-web = "cycling_mcp.web.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/elias-ramzi/ClaudeCyclingMCP"
-Repository = "https://github.com/elias-ramzi/ClaudeCyclingMCP"
+Homepage = "https://github.com/elias-ramzi/cycling-coach-mcp"
+Repository = "https://github.com/elias-ramzi/cycling-coach-mcp"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cycling_mcp"]
 
 # Ship the skills inside the wheel so a `uvx` install can serve them as MCP
-# prompts. They stay at .claude/skills in the repo, where Claude Code reads
-# them directly and where the Desktop zip step expects them.
+# prompts. They stay at .agents/skills in the repo, where any agent following
+# the open convention reads them directly.
 [tool.hatch.build.targets.wheel.force-include]
-".claude/skills" = "cycling_mcp/_skills"
+".agents/skills" = "cycling_mcp/_skills"
 
 [tool.ruff]
 # Matches the 100-column style used across the author's other MCP repos.

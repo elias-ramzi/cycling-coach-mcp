@@ -14,8 +14,11 @@ Training and nutrition share one file deliberately. A calorie target computed
 without the day's ride is a target for somebody else, and that join is only
 free while both live here.
 
-Location, in order: the ``CLAUDE_CYCLING_DB`` environment variable, else
-``~/.claude-cycling/coach.db``. Parent directories are created on first write.
+Location, in order: the ``CYCLING_COACH_DB`` environment variable (the pre-rename
+``CLAUDE_CYCLING_DB`` is still honoured), else ``~/.cycling-coach/coach.db`` —
+falling back to the pre-rename ``~/.claude-cycling/coach.db`` when that exists and
+the new one does not, so an upgrade never strands an athlete's log. Parent
+directories are created on first write.
 WAL is enabled so a long read cannot block a write, and foreign keys are
 enabled per connection — SQLite defaults them off, and a default-off foreign
 key is a foreign key that does nothing.
@@ -36,8 +39,13 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-ENV_DB_PATH = "CLAUDE_CYCLING_DB"
-DEFAULT_DB_PATH = Path.home() / ".claude-cycling" / "coach.db"
+ENV_DB_PATH = "CYCLING_COACH_DB"
+#: Honoured as a fallback so renaming the variable never strands a database its
+#: owner pointed at explicitly.
+LEGACY_ENV_DB_PATH = "CLAUDE_CYCLING_DB"
+DEFAULT_DB_PATH = Path.home() / ".cycling-coach" / "coach.db"
+#: The pre-rename location, used only when the new one does not exist yet.
+LEGACY_DEFAULT_DB_PATH = Path.home() / ".claude-cycling" / "coach.db"
 
 #: The athlete every table defaults to. One athlete is the whole use case
 #: today; the column exists so adding a second one is a schema no-op.
@@ -45,13 +53,18 @@ DEFAULT_ATHLETE_ID = 1
 
 
 def db_path() -> Path:
-    """Where the coaching database lives, without touching the filesystem.
+    """Where the coaching database lives.
 
-    Safe to call for reporting — it neither creates the file nor its parent.
+    Safe to call for reporting — it creates neither the file nor its parent;
+    the legacy fallback only stats the two default locations.
     """
-    override = os.environ.get(ENV_DB_PATH, "").strip()
+    override = (
+        os.environ.get(ENV_DB_PATH, "").strip() or os.environ.get(LEGACY_ENV_DB_PATH, "").strip()
+    )
     if override:
         return Path(override).expanduser()
+    if not DEFAULT_DB_PATH.exists() and LEGACY_DEFAULT_DB_PATH.exists():
+        return LEGACY_DEFAULT_DB_PATH
     return DEFAULT_DB_PATH
 
 

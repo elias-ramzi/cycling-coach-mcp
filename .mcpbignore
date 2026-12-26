@@ -30,13 +30,15 @@ __pycache__/
 # Repo furniture that is not useful inside an installed extension
 CONTRIBUTING.md
 SECURITY.md
+AGENTS.md
 CLAUDE.md
+GEMINI.md
 docs/
 
-# Local, machine-specific Claude settings. Git-ignored, so a CI build never sees them — but
+# Local, machine-specific agent settings. Git-ignored, so a CI build never sees them — but
 # `mcpb pack` reads the working tree, so exclude them explicitly or a local build ships them.
-.claude/settings.json
-.claude/settings.local.json
+.agents/settings.json
+.agents/settings.local.json
 *.local.json
 
 # Never nest a previous bundle inside a new one

@@ -1,4 +1,4 @@
-"""`claude-cycling-web`: serve Cuisine on this machine, or on the home network."""
+"""`cycling-coach-web`: serve Cuisine on this machine, or on the home network."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def _print_qr(url: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="claude-cycling-web", description=__doc__)
+    parser = argparse.ArgumentParser(prog="cycling-coach-web", description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
         "--lan",
@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         import uvicorn
     except ImportError:
-        sys.exit('The web app needs its extra: pip install "claude-cycling-mcp[web]"')
+        sys.exit('The web app needs its extra: pip install "cycling-coach-mcp[web]"')
 
     from . import auth
     from .app import Settings, create_app

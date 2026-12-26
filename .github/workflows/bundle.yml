@@ -2,7 +2,7 @@ name: Bundle
 
 # Build the one-click Claude Desktop Extension (.mcpb) and attach it to the GitHub Release when a
 # version tag is pushed — the same trigger as the PyPI publish. Users then download
-# `claude-cycling-mcp.mcpb` from Releases and drag it into Claude Desktop.
+# `cycling-coach-mcp.mcpb` from Releases and drag it into Claude Desktop.
 #
 # The bundle is small: the server itself is fetched by `uvx` at run time (see manifest.json), so the
 # .mcpb carries the manifest, the skills, and the docs rather than a vendored Python environment.
@@ -42,9 +42,9 @@ jobs:
         run: npx --yes @anthropic-ai/mcpb@latest validate manifest.json
 
       - name: Pack the extension
-        run: npx --yes @anthropic-ai/mcpb@latest pack . claude-cycling-mcp.mcpb
+        run: npx --yes @anthropic-ai/mcpb@latest pack . cycling-coach-mcp.mcpb
 
       - name: Attach to the release
         uses: softprops/action-gh-release@v2
         with:
-          files: claude-cycling-mcp.mcpb
+          files: cycling-coach-mcp.mcpb

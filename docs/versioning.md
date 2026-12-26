@@ -79,7 +79,7 @@ release is a commit on `main` plus a tag.
 Connect, no long-lived API token in repository secrets. It needs a one-time setup on PyPI:
 
 1. On PyPI, go to the project (or *Publishing* → *Add a pending publisher* for a first release).
-2. Add a GitHub publisher: owner `elias-ramzi`, repository `ClaudeCyclingMCP`, workflow
+2. Add a GitHub publisher: owner `elias-ramzi`, repository `cycling-coach-mcp`, workflow
    `publish.yml`, environment `pypi`.
 3. In the GitHub repo, create an environment named `pypi`.
 

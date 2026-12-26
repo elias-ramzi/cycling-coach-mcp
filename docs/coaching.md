@@ -29,7 +29,7 @@ stop a wrong number being stored.
 
 ## Where the database lives
 
-`~/.claude-cycling/coach.db`, overridable with the `CLAUDE_CYCLING_DB` environment variable. The
+`~/.cycling-coach/coach.db`, overridable with the `CYCLING_COACH_DB` environment variable. The
 file and its parent directory are created on the first coaching tool call — there is nothing to set
 up, and no migration to run by hand.
 
@@ -39,9 +39,9 @@ it into existence: a tool whose job is to describe the world must not change it.
 ```json
 {
   "database": {
-    "path": "/Users/you/.claude-cycling/coach.db",
+    "path": "/Users/you/.cycling-coach/coach.db",
     "exists": true,
-    "env_var": "CLAUDE_CYCLING_DB",
+    "env_var": "CYCLING_COACH_DB",
     "expected_schema_version": 2,
     "schema_version": 2
   }

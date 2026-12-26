@@ -400,7 +400,7 @@ def test_the_largest_log_entry_id_reaches_the_lookup(base, call):
 # --- round-8 finding 3, gate-4 survivor: edit_log_entry's own note blanking.
 # `note=""` passed the `is not None` gate, `_text("")` folded to None, and the
 # UPDATE wrote NULL over the stored food_log.note — a log entry is a frozen
-# measurement (CLAUDE.md), and unlike update_ingredient/save_meal this tool had
+# measurement (AGENTS.md), and unlike update_ingredient/save_meal this tool had
 # no clear=[...] verb at all, so the blank was not even the near-miss of one. ---
 
 

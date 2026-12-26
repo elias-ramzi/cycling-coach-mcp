@@ -44,6 +44,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The project is renamed `cycling-coach-mcp`** (was `claude-cycling-mcp`, repository
+  `ClaudeCyclingMCP`). The GitHub repository, the PyPI package, the CLI entry points
+  (`cycling-coach-mcp`, `cycling-coach-web`), the MCP server name and the `.mcpb` bundle all
+  follow. The database moves to `~/.cycling-coach/coach.db` (env var `CYCLING_COACH_DB`) — the
+  pre-rename `CLAUDE_CYCLING_DB` and `~/.claude-cycling/coach.db` are still honoured when the new
+  ones are absent, so an upgrade never strands an existing log. The repo's agent configuration
+  moves from `.claude/` to `.agents/` (the four bundled skills now live in `.agents/skills`), the
+  repository guide becomes `AGENTS.md` with `CLAUDE.md` and `GEMINI.md` as symlinks to it, and the
+  Claude Code review tooling (the `/review` command, the plan-verifier and implementer agents, the
+  fix-review-round workflow) is removed.
 - **Daily targets carry forward.** `day_summary`, `estimate_meal` and `week_summary` read a day with
   no confirmed targets against the last ones confirmed before it, instead of reporting none. The
   response says so: `target_source: "carried"` and `targets.carried_from`. Nothing is stored. A

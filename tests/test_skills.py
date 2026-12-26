@@ -6,7 +6,7 @@ import pytest
 
 from cycling_mcp.skills import build_skill_message, load_skills, parse_frontmatter, parse_skill
 
-SKILLS_DIR = Path(__file__).resolve().parents[1] / ".claude" / "skills"
+SKILLS_DIR = Path(__file__).resolve().parents[1] / ".agents" / "skills"
 
 
 UPLOAD_SKILLS = ("garmin-upload", "mywhoosh-upload")
