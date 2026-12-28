@@ -1,15 +1,16 @@
 """The coach chat: Claude, through the Agent SDK, driving this package's own MCP server.
 
-The chat is the old nutrition conversation moved into the app: the same skill as
-its instructions, the same tools, the same database. It runs on the user's
-Claude Code login (the Agent SDK drives the `claude` CLI), so there is no API key
-to manage.
+The chat is the app's conversation with the athlete's whole file — nutrition
+and training together, because a calorie target computed without the day's
+session is a target for somebody else, and a plan written without what they
+ate is half a plan. It runs on the user's Claude Code login (the Agent SDK
+drives the `claude` CLI), so there is no API key to manage.
 
-The model gets this server's nutrition tools and, when the Garmin MCP is
-connected, a read-only window onto Garmin Connect plus the coach tools that
-store what it reads. No shell, no files, no web: it is a food log with a
-conversation attached, and a prompt that talks it into reading a file should
-find no tool to do it with.
+The model gets this server's nutrition and coaching tools and, when the
+Garmin MCP is connected, a read-only window onto Garmin Connect plus the
+coach tools that store what it reads. No shell, no files, no web: it is the
+athlete's log with a conversation attached, and a prompt that talks it into
+reading a file should find no tool to do it with.
 """
 
 from __future__ import annotations
@@ -26,11 +27,13 @@ from ..skills import load_skills
 SERVER_NAME = "cycling"
 
 #: The MCP tools the chat may call. Reads first, then the writes the daily loop
-#: needs. Deliberately absent: anything that deletes an ingredient or a meal,
-#: restores or exports the database, or touches training plans — those are
-#: deliberate acts for the UI or a full Claude session, not for a chat aside.
+#: needs — the food log and the training file together, since each one's
+#: arithmetic reads the other. Deliberately absent: anything that deletes an
+#: ingredient or a meal, restores or exports the database, or records a race
+#: result — those are deliberate acts for the UI or a full Claude session, not
+#: for a chat aside.
 READ_TOOLS = (
-    "get_profile",
+    # nutrition
     "get_goal",
     "day_summary",
     "week_summary",
@@ -38,9 +41,18 @@ READ_TOOLS = (
     "search_ingredients",
     "list_meals",
     "suggest_targets",
+    # coaching: the file, the zones, the form, the plan
+    "get_profile",
+    "get_zones",
+    "get_running_zones",
+    "get_form",
+    "compute_load",
+    "list_events",
     "get_week",
+    "compliance_report",
 )
 WRITE_TOOLS = (
+    # nutrition
     "log_food",
     "log_meal",
     "edit_log_entry",
@@ -49,7 +61,16 @@ WRITE_TOOLS = (
     "update_ingredient",
     "save_meal",
     "confirm_targets",
+    # coaching: thresholds, feelings, objectives, the week's plan
     "log_weight",
+    "log_ftp",
+    "log_hr",
+    "log_running_threshold",
+    "annotate_activity",
+    "add_event",
+    "update_event",
+    "save_planned_workouts",
+    "update_planned_workout",
 )
 ALLOWED_TOOLS = tuple(f"mcp__{SERVER_NAME}__{name}" for name in (*READ_TOOLS, *WRITE_TOOLS))
 
@@ -78,12 +99,14 @@ REFRESH_ON = frozenset((*WRITE_TOOLS, "import_activities"))
 
 def allowed_tools(with_garmin: bool) -> list[str]:
     """The chat's whole tool surface. With the Garmin MCP connected it also gets
-    the read-only Garmin tools and the coach tools that store what they return."""
+    the read-only Garmin tools and the coach tools that store what they return.
+    Deduplicated, order preserved: a tool listed in two groups is still one
+    tool the model may call."""
     tools = list(ALLOWED_TOOLS)
     if with_garmin:
         tools += [f"mcp__{GARMIN_SERVER_NAME}__{name}" for name in GARMIN_READ_TOOLS]
         tools += [f"mcp__{SERVER_NAME}__{name}" for name in GARMIN_SYNC_TOOLS]
-    return tools
+    return list(dict.fromkeys(tools))
 
 
 def _garmin_command() -> str | None:
@@ -102,12 +125,19 @@ def _garmin_command() -> str | None:
 APP_NOTE = """\
 ## Dans l'application Cuisine
 
-Tu es le coach nutrition intégré à l'application web « Cuisine » de l'athlète.
-Réponds en français, brièvement, chiffres d'abord : l'écran est souvent un téléphone.
+Tu es le coach intégré à l'application web « Cuisine » de l'athlète : sa
+nutrition ET son entraînement, dans le même fichier. Réponds en français,
+brièvement, chiffres d'abord : l'écran est souvent un téléphone.
 La date locale de l'athlète aujourd'hui est {today}. Passe-la toujours aux outils
-(`date`, `log_date`) : la date du serveur peut être différente.
-L'application affiche déjà la journée ; après une écriture (log_food, log_meal, …)
-elle se rafraîchit d'elle-même, inutile de recopier tout le bilan.
+(`date`, `log_date`, `today`, `as_of`) : la date du serveur peut être différente.
+L'application affiche déjà la journée et l'onglet Sport ; après une écriture
+(log_food, log_meal, save_planned_workouts, …) elle se rafraîchit d'elle-même,
+inutile de recopier tout le bilan.
+Quand l'athlète parle de son entraînement, suis la démarche du coaching :
+lis le fichier (get_profile), importe ses sorties Garmin si elles ne sont pas
+déjà stockées, compare à ce qui était prévu (get_week), puis écris la semaine.
+Quand il parle de nourriture, les cibles caloriques se calculent depuis son
+profil ET sa séance du jour — ne les invente jamais.
 Pas de fichiers, pas de web.{garmin_note}
 """
 
@@ -128,11 +158,14 @@ class ChatBackend(Protocol):
 
 
 def system_prompt(today: str, with_garmin: bool = False) -> str:
+    """Both skills, then the app note: the nutrition conversation and the
+    coaching one share one file, so the chat carries both sets of instructions.
+    The coaching skill comes second — where the two speak to the same moment
+    (fuelling a race, say), the training context leads."""
     skills = {skill.name: skill for skill in load_skills()}
-    skill = skills.get("nutrition")
-    body = skill.body if skill else ""
+    bodies = [skills[name].body for name in ("nutrition", "coaching") if name in skills]
     note = APP_NOTE.format(today=today, garmin_note=GARMIN_NOTE if with_garmin else "")
-    return f"{body}\n\n{note}"
+    return "\n\n".join([*bodies, note])
 
 
 def short_tool_name(name: str) -> str:

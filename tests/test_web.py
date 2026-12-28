@@ -296,10 +296,38 @@ def test_the_chat_needs_a_message_and_the_athletes_date():
     assert client.post("/chat", json={"message": "x"}, headers=HEADERS).status_code == 400
 
 
-def test_the_chat_may_only_use_this_servers_nutrition_tools():
+def test_the_chat_may_only_use_this_servers_own_tools():
+    """One server, named tools only — and the deliberate absences pinned:
+    restoring or exporting the database, deleting an ingredient or a meal,
+    and recording a race result are acts for the UI or a full session."""
     assert all(tool.startswith("mcp__cycling__") for tool in ALLOWED_TOOLS)
     names = {tool.removeprefix("mcp__cycling__") for tool in ALLOWED_TOOLS}
-    assert not names & {"import_data", "export_data", "delete_ingredient", "delete_meal"}
+    assert not names & {
+        "import_data",
+        "export_data",
+        "delete_ingredient",
+        "delete_meal",
+        "record_race_result",
+    }
+    # The unified surface: nutrition and coaching reads and writes both present.
+    assert names >= {
+        "day_summary",
+        "log_food",
+        "get_profile",
+        "get_zones",
+        "get_running_zones",
+        "get_form",
+        "compute_load",
+        "list_events",
+        "get_week",
+        "log_ftp",
+        "log_hr",
+        "log_running_threshold",
+        "annotate_activity",
+        "add_event",
+        "save_planned_workouts",
+        "update_planned_workout",
+    }
     registered = getattr(server.app, "_tool_manager", None)
     if registered is not None:
         assert names <= {tool.name for tool in registered.list_tools()}
@@ -383,10 +411,28 @@ def test_the_shell_the_service_worker_caches_is_the_shell_there_is():
     assert listed == expected
 
 
-def test_the_chat_prompt_is_the_nutrition_skill_plus_the_date():
+def test_the_chat_prompt_is_both_skills_plus_the_date():
+    """The chat carries the nutrition skill AND the coaching skill: one file,
+    two conversations, and a model that sees only half of it plans half a week."""
     prompt = system_prompt(DAY)
-    assert "Can I eat X?" in prompt or "can I eat" in prompt.lower()
+    assert "Can I eat X?" in prompt or "can I eat" in prompt.lower()  # nutrition
+    assert "get_profile" in prompt  # coaching
     assert DAY in prompt and "français" in prompt
+
+
+def test_a_sport_write_asks_the_page_to_refresh():
+    """Writing the training file refreshes the Sport tab like a food write
+    refreshes the day: the page re-reads rather than the chat reciting."""
+    for tool in (
+        "log_running_threshold",
+        "log_ftp",
+        "annotate_activity",
+        "save_planned_workouts",
+        "add_event",
+    ):
+        assert tool_result_event(tool, '{"ok": true}', False)["refresh"] is True, tool
+    assert "refresh" not in tool_result_event("get_form", '{"ok": true}', False)
+    assert "refresh" not in tool_result_event("get_running_zones", '{"ok": true}', False)
 
 
 def test_a_successful_write_asks_the_page_to_refresh():
@@ -425,3 +471,94 @@ def test_a_tool_result_wrapped_as_structured_output_is_read_through():
     as_blocks = [{"type": "text", "text": wrapped}]
     assert tool_result_event("day_summary", as_blocks, False)["ok"] is True
     assert tool_result_event("day_summary", "not json", False)["ok"] is False
+
+
+# ---- sport operations -----------------------------------------------------
+
+RUN = {
+    "activityId": 9001,
+    "activityName": "Morning 10k",
+    "activityType": {"typeKey": "road_running"},
+    "startTimeLocal": "2026-08-20 07:00:00",
+    "startTimeGMT": "2026-08-20 05:00:00",
+    "duration": 3000.0,
+    "distance": 10000.0,
+    "averageHR": 155,
+}
+
+
+def test_sport_operations_read_the_coach_layer(client, athlete):
+    """The Sport tab's four calls answer over the same RPC route as nutrition,
+    each in the `{ok: ...}` shape the page's api() helper reads."""
+    coach.log_running_threshold(threshold_pace_s_per_km=300.0, effective_date="2026-01-01")
+    coach.import_activities([RUN])
+    coach.add_event(name="Trail 100km", event_date="2027-09-15", distance_km=100.0, priority="A")
+
+    status, activities = op(client, "list_activities", start="2026-08-01", end="2026-08-31")
+    assert status == 200 and activities["ok"] and activities["count"] == 1
+    assert activities["activities"][0]["sport"] == "running"
+
+    status, form = op(client, "get_form", start="2026-08-01", end="2026-08-31")
+    assert status == 200 and form["ok"] and form["methods"] == {"pace": 1}
+
+    status, load = op(client, "compute_load", start="2026-08-01", end="2026-08-31")
+    assert status == 200 and load["ok"] and load["count"] == 1
+
+    status, events = op(client, "list_events", when="upcoming", today=DAY)
+    assert status == 200 and events["ok"] and events["next_a_event"]["name"] == "Trail 100km"
+
+    status, zones = op(client, "get_running_zones")
+    assert status == 200 and zones["ok"] and zones["pace_zones"]
+
+    status, week = op(client, "get_week", start="2026-08-17", end="2026-08-23", today=DAY)
+    assert status == 200 and week["ok"]
+
+
+def test_sport_operations_refuse_the_athlete_id(client, athlete):
+    """The same rule as every other operation: the page never chooses whose
+    file it reads — the app serves one athlete."""
+    for operation, body in (
+        ("list_activities", {}),
+        ("get_form", {"start": "2026-08-01", "end": "2026-08-31"}),
+        ("compute_load", {}),
+        ("list_events", {}),
+        ("get_running_zones", {}),
+        ("get_week", {"start": "2026-08-17", "end": "2026-08-23"}),
+        ("get_zones", {}),
+    ):
+        status, result = op(client, operation, athlete_id=2, **body)
+        assert status == 400 and "athlete_id" in result["error"], operation
+
+
+def test_sport_operations_refuse_unknown_arguments_by_name(client, athlete):
+    status, result = op(client, "get_form", start="2026-08-01", end="2026-08-31", span="6w")
+    assert status == 400 and "span" in result["error"]
+
+
+def test_sport_operations_are_not_writes():
+    """The tab reads the log; writing the plan stays with the coach chat. If a
+    write tool is ever added here it must be a deliberate decision, not an
+    accident of mapping a coach function."""
+    assert not {
+        "save_planned_workouts",
+        "update_planned_workout",
+        "import_activities",
+        "annotate_activity",
+        "add_event",
+        "update_event",
+        "log_running_threshold",
+        "log_ftp",
+        "log_hr",
+    } & set(OPERATIONS)
+
+
+def test_the_sport_tab_is_served(client):
+    page = client.get("/").text
+    assert 'data-route="sport"' in page
+    assert 'data-view="sport"' in page
+    assert "#i-sport" in page
+    for asset in ("js/views/sport.js", "js/views/sport.css"):
+        response = client.get(f"/{asset}")
+        assert response.status_code == 200, asset
+    shell = client.get("/sw.js").text
+    assert "js/views/sport.js" in shell and "js/views/sport.css" in shell

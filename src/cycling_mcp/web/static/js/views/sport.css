@@ -1,0 +1,107 @@
+/* Sport — the styles of views/sport.js. Injected by that module as a <link>
+   (index.html and app.css are not ours to edit). Every class is prefixed
+   sport-; every token carries a fallback, so a token rename elsewhere
+   degrades instead of breaking. Deliberately unlayered: these rules must win
+   over app.css's base layer, and every selector is prefixed, so nothing leaks
+   onto the views this file does not own. */
+
+.sport-view { display: grid; gap: var(--space-4, 1rem); align-content: start; }
+
+/* Dashboard: three cards side by side on a wide screen, stacked on a phone. */
+.sport-dashboard {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+}
+
+/* ---- Forme ------------------------------------------------------------- */
+
+.sport-form-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2, 0.5rem);
+  margin: 0;
+}
+.sport-form-figure dt { font-size: var(--text-footnote, 0.8125rem); color: var(--color-label-2, #6e6e73); }
+.sport-form-figure dd { margin: 0; }
+.sport-form-figure dd strong {
+  font-family: var(--font-display, ui-rounded, system-ui, sans-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.sport-form-figure dd.muted { font-size: var(--text-footnote, 0.8125rem); line-height: 1.15rem; }
+
+.sport-spark { width: 100%; height: 3.5rem; color: var(--color-accent, #1f6b4a); margin-block-start: var(--space-2, 0.5rem); }
+
+/* ---- Objectif ---------------------------------------------------------- */
+
+.sport-goal-name { margin: 0; font-size: var(--text-headline, 1.0625rem); }
+.sport-goal-countdown {
+  margin: var(--space-1, 0.25rem) 0 0;
+  font-family: var(--font-display, ui-rounded, system-ui, sans-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-accent-text, #1f6b4a);
+}
+
+/* ---- Charge ------------------------------------------------------------ */
+
+.sport-load-total { margin: 0; font-size: var(--text-subhead, 0.9375rem); }
+.sport-load-total strong {
+  font-family: var(--font-display, ui-rounded, system-ui, sans-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+/* ---- Activités --------------------------------------------------------- */
+
+.sport-filters { display: flex; gap: var(--space-1, 0.25rem); flex-wrap: wrap; }
+.sport-filter {
+  font: inherit;
+  font-size: var(--text-footnote, 0.8125rem);
+  color: var(--color-label-2, #6e6e73);
+  background: var(--color-fill, rgb(120 120 128 / 0.12));
+  border: none;
+  border-radius: var(--radius-pill, 999px);
+  padding: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
+  min-height: var(--tap, 44px);
+  cursor: pointer;
+}
+.sport-filter.active {
+  background: var(--color-accent-fill, #1f6b4a);
+  color: var(--color-on-accent, #ffffff);
+}
+
+.sport-list { list-style: none; margin: 0; padding: 0; }
+.sport-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-3, 0.75rem) 0;
+  border-block-start: 1px solid var(--color-separator, rgb(60 60 67 / 0.29));
+}
+.sport-row:first-child { border-block-start: none; }
+.sport-row-main { min-inline-size: 0; }
+.sport-row-title { display: flex; align-items: center; gap: var(--space-2, 0.5rem); flex-wrap: wrap; }
+.sport-row-name { font-weight: 600; overflow-wrap: anywhere; }
+.sport-row-facts { font-size: var(--text-footnote, 0.8125rem); margin-block-start: var(--space-1, 0.25rem); }
+.sport-row-tss { flex: none; text-align: end; font-size: var(--text-subhead, 0.9375rem); }
+.sport-row-tss strong { font-size: var(--text-headline, 1.0625rem); }
+.sport-row-tss .muted { display: block; font-size: var(--text-footnote, 0.8125rem); }
+
+/* Sport badges: one hue per family, so a mixed log reads at a glance. */
+.sport-badge {
+  flex: none;
+  font-size: var(--text-footnote, 0.8125rem);
+  font-weight: 600;
+  border-radius: var(--radius-pill, 999px);
+  padding: 0.1rem var(--space-2, 0.5rem);
+  background: var(--color-fill, rgb(120 120 128 / 0.12));
+  color: var(--color-label-2, #6e6e73);
+}
+.sport-badge-cycling { background: var(--color-accent-soft, #e4f0e9); color: var(--color-accent-text, #1f6b4a); }
+.sport-badge-running { background: var(--color-notice, #fbf0dc); color: var(--color-kcal, #c25a1f); }
+.sport-badge-swimming { background: var(--color-fill-strong, rgb(120 120 128 / 0.2)); color: var(--color-protein, #2c6fc7); }

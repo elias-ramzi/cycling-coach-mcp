@@ -5,10 +5,11 @@ import {
 import { renderToday } from "./views/today.js";
 import { renderWeek } from "./views/week.js";
 import { renderFoods } from "./views/foods.js";
+import { renderSport } from "./views/sport.js";
 import { initAdd } from "./add.js";
 import { initChat } from "./chat.js";
 
-const VIEWS = { aujourdhui: renderToday, semaine: renderWeek, aliments: renderFoods };
+const VIEWS = { aujourdhui: renderToday, semaine: renderWeek, aliments: renderFoods, sport: renderSport };
 
 /**
  * App state shared by the views. `date` is the day being looked at and `week`

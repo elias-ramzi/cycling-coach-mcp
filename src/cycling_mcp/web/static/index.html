@@ -29,17 +29,19 @@
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
     <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 9.5a4 4 0 0 1 0 5M19 7a8 8 0 0 1 0 10"/></symbol>
+    <symbol id="i-sport" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></symbol>
   </svg>
 
   <a class="skip-link" href="#main">Aller au contenu</a>
 
-  <!-- The tab bar navigates between the three sections and nothing else:
+  <!-- The tab bar navigates between the sections and nothing else:
        a tab bar is for navigation, not actions. Bottom on a phone, top on a
        wide screen, where items switch to icon-beside-label. -->
   <nav class="nav" aria-label="Sections">
     <a href="#/aujourdhui" data-route="aujourdhui"><svg class="icon" aria-hidden="true"><use href="#i-day"/></svg>Jour</a>
     <a href="#/semaine" data-route="semaine"><svg class="icon" aria-hidden="true"><use href="#i-week"/></svg>Semaine</a>
     <a href="#/aliments" data-route="aliments"><svg class="icon" aria-hidden="true"><use href="#i-foods"/></svg>Aliments</a>
+    <a href="#/sport" data-route="sport"><svg class="icon" aria-hidden="true"><use href="#i-sport"/></svg>Sport</a>
   </nav>
 
   <main id="main">
@@ -78,6 +80,18 @@
       <header class="view-header">
         <div><h1 id="h-aliments" tabindex="-1">Aliments</h1></div>
         <button type="button" class="primary" data-new-food>Nouvel aliment</button>
+        <button type="button" class="coach-action" command="show-modal" commandfor="coach-dialog" aria-label="Coach">
+          <svg class="icon" aria-hidden="true"><use href="#i-coach"/></svg><span>Coach</span>
+        </button>
+      </header>
+      <div data-slot="body"></div>
+    </section>
+    <section data-view="sport" aria-labelledby="h-sport" hidden>
+      <header class="view-header">
+        <div>
+          <h1 id="h-sport" tabindex="-1">Sport</h1>
+          <p id="sport-sub"></p>
+        </div>
         <button type="button" class="coach-action" command="show-modal" commandfor="coach-dialog" aria-label="Coach">
           <svg class="icon" aria-hidden="true"><use href="#i-coach"/></svg><span>Coach</span>
         </button>

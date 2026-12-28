@@ -53,6 +53,15 @@ OPERATIONS: dict[str, Callable[..., dict]] = {
     "confirm_targets": nutrition.confirm_targets,
     "log_weight": coach.log_weight,
     "get_profile": coach.get_profile,
+    # Sport: the training log, form and objectives. Reads only — writing the
+    # plan is the coach chat's job, in front of the athlete.
+    "list_activities": coach.list_activities,
+    "get_form": coach.get_form,
+    "compute_load": coach.compute_load,
+    "list_events": coach.list_events,
+    "get_week": coach.get_week,
+    "get_zones": coach.get_zones,
+    "get_running_zones": coach.get_running_zones,
 }
 
 FORBIDDEN_ARGUMENTS = frozenset({"athlete_id"})
