@@ -609,6 +609,49 @@ def _migrate_9_pre_result_backfill_and_cleared_channels() -> list[str]:
     return ["ALTER TABLE activities ADD COLUMN cleared_channels_json TEXT", PRE_RESULT_BACKFILL_SQL]
 
 
+def _migrate_10_running_thresholds() -> list[str]:
+    """Dated running thresholds: VMA, VO2max, threshold pace, threshold HR.
+
+    Same pattern as ftp_history and hr_history — append-only and dated,
+    because a single "current VMA" column silently rewrites the past: a run
+    from March scored against a September VMA is scored against an athlete
+    who did not exist yet.
+
+    Fields are per-field resolvable like hr_history: logging a VO2max on its
+    own is a normal thing to do, and must not shadow a VMA recorded months
+    earlier. All fields are nullable except effective_date; at least one
+    value is required per row (enforced at the coach layer).
+
+    - vma_kmh: Vitesse Maximale Aérobie in km/h (the speed at which VO2max
+      is reached; sustains ~6-8 min). Used to derive pace zones and rTSS.
+    - vo2max_ml_kg_min: VO2max in ml/kg/min (laboratory or watch estimate).
+    - threshold_pace_s_per_km: pace at lactate threshold in seconds per km
+      (the running equivalent of FTP; ~1 hour all-out race pace).
+    - threshold_hr: heart rate at lactate threshold while running (LTHR run).
+      Often differs from cycling LTHR by 5-10 bpm.
+    - max_hr: maximum heart rate while running.
+    """
+    return [
+        """
+        CREATE TABLE running_threshold_history (
+            id                     INTEGER PRIMARY KEY AUTOINCREMENT,
+            athlete_id             INTEGER NOT NULL DEFAULT 1,
+            vma_kmh                REAL,
+            vo2max_ml_kg_min       REAL,
+            threshold_pace_s_per_km REAL,
+            threshold_hr           INTEGER,
+            max_hr                 INTEGER,
+            effective_date         TEXT NOT NULL,
+            method                 TEXT,
+            note                   TEXT,
+            recorded_at            TEXT NOT NULL
+        )
+        """,
+        "CREATE INDEX ix_running_threshold_date "
+        "ON running_threshold_history(athlete_id, effective_date)",
+    ]
+
+
 MIGRATIONS: list[tuple[int, Callable[[], list[str]]]] = [
     (1, _migrate_1_training_log),
     (2, _migrate_2_plan_and_debrief),
@@ -619,6 +662,7 @@ MIGRATIONS: list[tuple[int, Callable[[], list[str]]]] = [
     (7, _migrate_7_pre_link_status),
     (8, _migrate_8_pre_result_status),
     (9, _migrate_9_pre_result_backfill_and_cleared_channels),
+    (10, _migrate_10_running_thresholds),
 ]
 
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1][0]

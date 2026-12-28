@@ -404,19 +404,19 @@ def test_migration_5_statements_are_byte_identical():
     ]
 
 
-def test_migration_9_is_registered_and_current_version_follows():
-    assert store.MIGRATIONS[-1][0] == 9
-    assert store.CURRENT_SCHEMA_VERSION == 9
+def test_migration_10_is_registered_and_current_version_follows():
+    assert store.MIGRATIONS[-1][0] == 10
+    assert store.CURRENT_SCHEMA_VERSION == 10
 
 
-def test_migrations_stay_append_only_through_version_9():
+def test_migrations_stay_append_only_through_version_10():
     """Migrations are append-only: removing or renumbering one that has
     already run anywhere corrupts every database that already applied it.
     Pins the full registered sequence, not just the tail, so dropping an
     earlier entry (which can leave the tail and the version constant looking
     consistent) still fails."""
-    assert store.CURRENT_SCHEMA_VERSION == 9
-    assert [version for version, _ in store.MIGRATIONS] == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    assert store.CURRENT_SCHEMA_VERSION == 10
+    assert [version for version, _ in store.MIGRATIONS] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 
 def test_migration_9_statements_are_byte_identical():
@@ -537,7 +537,7 @@ def test_a_v8_database_migrating_to_v9_backfills_only_result_completions(db):
     conn.close()
 
     with store.open_db() as conn:
-        assert store.schema_version(conn) == 9
+        assert store.schema_version(conn) == 10
         recorded = {
             row["name"]: row["pre_result_status"]
             for row in conn.execute("SELECT name, pre_result_status FROM events")

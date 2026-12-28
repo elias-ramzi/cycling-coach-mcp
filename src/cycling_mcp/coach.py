@@ -63,7 +63,10 @@ from .training import (
     DEVIATING_VERDICTS,
     LTHR_FROM_MAX_HR,
     PLACEHOLDER_ZERO_FIELDS,
+    THRESHOLD_PACE_LIMITS_S_PER_KM,
     TWENTY_MINUTE_FACTOR,
+    VMA_LIMITS_KMH,
+    VO2MAX_LIMITS_ML_KG_MIN,
     WEIGHT_LIMITS_KG,
     Load,
     _positive,
@@ -71,18 +74,24 @@ from .training import (
     classify_block,
     compare_block,
     compute_activity_load,
+    compute_running_load,
     finite_or_none,
     form_series,
     format_duration_or,
     hr_zones,
+    pace_zones,
     parse_date,
     power_zones,
+    vma_pace_zones,
 )
 from .training import (
     NON_STARTING_EVENT_STATUSES as NON_STARTING_EVENT_STATUSES,  # re-exported: see below
 )
 from .training import (
     _dict as _dict,  # shared with nutrition.py: one conversion, one definition
+)
+from .training import (
+    _pace_str as _pace_str,  # shared pace formatter for running zones
 )
 from .training import (
     _text as _text,  # shared with nutrition.py: one coercion, one definition
@@ -233,6 +242,16 @@ FTP_METHODS = (
 )
 HR_METHODS = ("stated", "lab_test", "field_test", "garmin_profile", "estimated", "other")
 SPORTS = ("cycling", "running", "swimming", "other")
+RUNNING_METHODS = (
+    "stated",
+    "lab_test",
+    "field_test",
+    "half_marathon",
+    "marathon",
+    "garmin_profile",
+    "estimated",
+    "other",
+)
 
 # Plausibility limits. Outside these a value is far more likely to be the wrong
 # unit or the wrong field than a real measurement, and storing it would poison
@@ -658,7 +677,7 @@ def _ensure_athlete(conn: sqlite3.Connection, athlete_id: int) -> dict:
 
 #: Dated history tables. Named here rather than interpolated from a caller's
 #: argument, so a table name in a query is always one of these.
-_HISTORY_TABLES = ("ftp_history", "weight_history", "hr_history")
+_HISTORY_TABLES = ("ftp_history", "weight_history", "hr_history", "running_threshold_history")
 
 
 def _load_history(conn: sqlite3.Connection, athlete_id: int, table: str) -> list[dict]:
@@ -744,6 +763,10 @@ class History:
     def hr_rows(self) -> list[dict]:
         return self.rows("hr_history")
 
+    @property
+    def running_rows(self) -> list[dict]:
+        return self.rows("running_threshold_history")
+
     def ftp(self, on_date: str | None) -> dict | None:
         """The FTP in effect on a date. See `resolve_ftp` for why it is dated."""
         return _resolve_rows(self.ftp_rows, on_date)
@@ -792,6 +815,45 @@ class History:
         # Each figure keeps the date of the entry it actually came from; one
         # effective_date across three fields from three different days would be
         # a provenance claim that is not true.
+        entry["effective_dates"] = {
+            column: (row["effective_date"] if row else None) for column, row in fields.items()
+        }
+        entry["extrapolated_backwards"] = any(
+            row["extrapolated_backwards"] for row in fields.values() if row
+        )
+
+        if entry.get("threshold_hr"):
+            entry["threshold_hr_estimated"] = False
+        elif entry.get("max_hr"):
+            entry["threshold_hr"] = round(entry["max_hr"] * LTHR_FROM_MAX_HR)
+            entry["threshold_hr_estimated"] = True
+        else:
+            entry["threshold_hr_estimated"] = False
+        return entry
+
+    def running(self, on_date: str | None) -> dict | None:
+        """The running thresholds in effect on a date, each resolved per field.
+
+        Same per-field pattern as `hr`: VMA, VO2max, threshold pace, threshold
+        HR and max HR are resolved independently, so logging a VO2max on its
+        own never shadows a VMA recorded months earlier. When only a max HR
+        is known, the running threshold HR is estimated at 92% of it, same
+        convention as cycling, and flagged.
+        """
+        columns = (
+            "vma_kmh",
+            "vo2max_ml_kg_min",
+            "threshold_pace_s_per_km",
+            "threshold_hr",
+            "max_hr",
+        )
+        fields = {column: _resolve_rows(self.running_rows, on_date, column) for column in columns}
+        if not any(fields.values()):
+            return None
+
+        entry: dict[str, Any] = {
+            column: (row[column] if row else None) for column, row in fields.items()
+        }
         entry["effective_dates"] = {
             column: (row["effective_date"] if row else None) for column, row in fields.items()
         }
@@ -934,8 +996,27 @@ def _activity_load(history: History, activity: dict) -> Load:
     Takes a `History` rather than a connection: every caller scores a list, and
     resolving from the database per ride issued the same handful of lookups
     over and over for the same forty rows.
+
+    Dispatches on the activity's sport family: running activities are scored
+    against the running thresholds (pace, VMA, running HR), everything else
+    against the cycling figures (FTP, HR).
     """
     on_date = activity.get("local_date")
+    sport = activity.get("sport")
+
+    if sport == "running":
+        running = history.running(on_date)
+        load = compute_running_load(
+            activity,
+            running.get("threshold_pace_s_per_km") if running else None,
+            running.get("vma_kmh") if running else None,
+            running.get("threshold_hr") if running else None,
+            bool(running and running.get("threshold_hr_estimated")),
+        )
+        if running and running.get("extrapolated_backwards") and load.method in ("pace", "vma"):
+            load.flags.append("running_threshold_extrapolated_backwards")
+        return load
+
     ftp = history.ftp(on_date)
     hr = history.hr(on_date)
     load = compute_activity_load(
@@ -985,11 +1066,27 @@ def _aggregate_load(entries: list[dict]) -> dict:
         "unscored": unscored,
         "by_method": by_method,
     }
-    if by_method.get("hr") and (by_method.get("power") or by_method.get("power_avg")):
+    power_methods = {"power", "power_avg"}
+    running_methods = {"pace", "vma"}
+    if by_method.get("hr") and (
+        power_methods & by_method.keys() or running_methods & by_method.keys()
+    ):
         result["mixed_methods_warning"] = (
-            "This total adds power TSS and hrTSS together. They are different quantities on "
-            "the same scale — read it as an order of magnitude, and compare like with like "
-            "when judging whether a week was harder than the last."
+            "This total adds heart-rate TSS to pace- or power-based TSS. They are different "
+            "quantities on the same scale — read it as an order of magnitude, and compare "
+            "like with like when judging whether a week was harder than the last."
+        )
+    elif power_methods & by_method.keys() and running_methods & by_method.keys():
+        result["mixed_methods_warning"] = (
+            "This total adds cycling power TSS and running rTSS together. They are different "
+            "quantities on the same scale — read it as an order of magnitude, and compare "
+            "like with like when judging whether a week was harder than the last."
+        )
+    elif by_method.get("pace") and by_method.get("vma"):
+        result["mixed_methods_warning"] = (
+            "This total adds pace-based rTSS and VMA-based rTSS together. The VMA scale runs "
+            "lower than the threshold-pace scale (threshold is ~85-92% of VMA), so they are "
+            "not comparable — read the total as an order of magnitude only."
         )
     if unscored:
         result["unscored_warning"] = _unscored_warning(
@@ -1139,6 +1236,9 @@ _GAP_REASONS = {
     "max_hr": "a fallback threshold estimate when no threshold test exists",
     "resting_hr": "a baseline for reading fatigue from morning HR",
     "objective": "the event the plan is anchored to; without one there is nothing to build toward",
+    "running_vma": "pace zones and rTSS for every run — the running equivalent of FTP",
+    "running_threshold_pace": "pace-based rTSS and pace targets for runs",
+    "running_threshold_hr": "heart-rate targets and hrTSS for runs recorded without distance",
 }
 
 
@@ -1146,19 +1246,24 @@ def get_profile(athlete_id: int = DEFAULT_ATHLETE_ID) -> dict:
     """The athlete record, the current dated figures, and what is still unknown."""
     with open_db() as conn:
         athlete = _ensure_athlete(conn, athlete_id)
-        # One History for all three figures: three tables, three queries.
+        # One History for all figures: four tables, four queries.
         history = History(conn, athlete_id)
         ftp = history.latest("ftp_history", None)
         weight = history.latest("weight_history", None)
         # Per-field, so a lone resting-HR entry does not read as "no threshold
         # on file" and reopen a gap that was closed months ago.
         hr = history.hr(None)
+        running = history.running(None)
         events = conn.execute(
             "SELECT COUNT(*) AS n FROM events WHERE athlete_id = ? AND status = 'upcoming'",
             (athlete_id,),
         ).fetchone()["n"]
         activities = conn.execute(
             "SELECT COUNT(*) AS n FROM activities WHERE athlete_id = ?", (athlete_id,)
+        ).fetchone()["n"]
+        running_activities = conn.execute(
+            "SELECT COUNT(*) AS n FROM activities WHERE athlete_id = ? AND sport = 'running'",
+            (athlete_id,),
         ).fetchone()["n"]
 
     gaps: list[dict] = []
@@ -1193,6 +1298,27 @@ def get_profile(athlete_id: int = DEFAULT_ATHLETE_ID) -> dict:
     if not events:
         gaps.append({"field": "objective", "matters_for": _GAP_REASONS["objective"]})
 
+    # Running gaps only when the athlete actually runs — asking a cyclist for
+    # a VMA would be noise, and an empty running table is not a gap until there
+    # are runs to score.
+    if running_activities:
+        if not running or not running.get("vma_kmh"):
+            gaps.append({"field": "running_vma", "matters_for": _GAP_REASONS["running_vma"]})
+        if not running or not running.get("threshold_pace_s_per_km"):
+            gaps.append(
+                {
+                    "field": "running_threshold_pace",
+                    "matters_for": _GAP_REASONS["running_threshold_pace"],
+                }
+            )
+        if not running or not running.get("threshold_hr") or running.get("threshold_hr_estimated"):
+            gaps.append(
+                {
+                    "field": "running_threshold_hr",
+                    "matters_for": _GAP_REASONS["running_threshold_hr"],
+                }
+            )
+
     watts_per_kg = None
     if ftp and weight and weight["value_kg"]:
         watts_per_kg = round(ftp["value_watts"] / weight["value_kg"], 2)
@@ -1215,9 +1341,11 @@ def get_profile(athlete_id: int = DEFAULT_ATHLETE_ID) -> dict:
         "ftp": ftp,
         "weight": weight,
         "hr": hr,
+        "running": running,
         "watts_per_kg": watts_per_kg,
         "upcoming_events": events,
         "stored_activities": activities,
+        "running_activities": running_activities,
         "gaps": gaps,
         "gaps_note": (
             "Each gap is a field with nothing on file. Ask about them conversationally, a "
@@ -1564,6 +1692,155 @@ def log_hr(
     return result
 
 
+def log_running_threshold(
+    vma_kmh: float | None = None,
+    vo2max_ml_kg_min: float | None = None,
+    threshold_pace_s_per_km: float | None = None,
+    threshold_pace_min_per_km: str | None = None,
+    threshold_hr: int | None = None,
+    max_hr: int | None = None,
+    effective_date: str | None = None,
+    method: str | None = None,
+    note: str | None = None,
+    athlete_id: int = DEFAULT_ATHLETE_ID,
+) -> dict:
+    """Append a dated running-threshold entry. Any subset of fields may be given.
+
+    `threshold_pace_s_per_km` takes seconds per km as a number;
+    `threshold_pace_min_per_km` takes a "M:SS" string ("5:30") and is converted.
+    Give at least one field. Fields are resolved per-field on read, so logging
+    a VO2max alone never shadows a VMA recorded earlier.
+    """
+    values: dict[str, float | int | None] = {}
+
+    if threshold_pace_min_per_km is not None and threshold_pace_s_per_km is not None:
+        raise CoachError("give threshold pace either as seconds or as M:SS, not both")
+    if threshold_pace_min_per_km is not None:
+        parts = str(threshold_pace_min_per_km).strip().split(":")
+        if len(parts) != 2:
+            raise CoachError(
+                f"threshold_pace_min_per_km must be M:SS, got {threshold_pace_min_per_km!r}"
+            )
+        try:
+            minutes = int(parts[0])
+            seconds = int(parts[1])
+        except ValueError:
+            raise CoachError(
+                f"threshold_pace_min_per_km must be M:SS, got {threshold_pace_min_per_km!r}"
+            ) from None
+        if not (0 <= seconds < 60):
+            raise CoachError(f"threshold_pace_min_per_km seconds must be 00-59, got {parts[1]!r}")
+        threshold_pace_s_per_km = float(minutes * 60 + seconds)
+
+    for key, raw, limits, unit in (
+        ("vma_kmh", vma_kmh, VMA_LIMITS_KMH, "km/h"),
+        ("vo2max_ml_kg_min", vo2max_ml_kg_min, VO2MAX_LIMITS_ML_KG_MIN, "ml/kg/min"),
+        (
+            "threshold_pace_s_per_km",
+            threshold_pace_s_per_km,
+            THRESHOLD_PACE_LIMITS_S_PER_KM,
+            "s/km",
+        ),
+    ):
+        if raw is None:
+            values[key] = None
+            continue
+        number = _real_number(raw, key)
+        _check_range(number, limits, key, unit)
+        values[key] = number
+
+    for key, raw in (("threshold_hr", threshold_hr), ("max_hr", max_hr)):
+        if raw is None:
+            values[key] = None
+            continue
+        number = round(_real_number(raw, key))
+        _check_range(number, HR_LIMITS, key, "bpm")
+        values[key] = number
+
+    if not any(v is not None for v in values.values()):
+        raise CoachError(
+            "give at least one of vma_kmh, vo2max_ml_kg_min, threshold_pace_s_per_km, "
+            "threshold_pace_min_per_km, threshold_hr, max_hr"
+        )
+    if (
+        values["threshold_hr"] is not None
+        and values["max_hr"] is not None
+        and values["threshold_hr"] > values["max_hr"]
+    ):
+        raise CoachError(
+            f"threshold HR ({values['threshold_hr']}) is above max HR ({values['max_hr']}) — "
+            "one of the two is wrong"
+        )
+
+    method = _one_of(method, RUNNING_METHODS, "method")
+    when = parse_date(effective_date, "effective_date") if effective_date else date.today()
+
+    with open_db() as conn:
+        _ensure_athlete(conn, athlete_id)
+        cursor = conn.execute(
+            "INSERT INTO running_threshold_history (athlete_id, vma_kmh, vo2max_ml_kg_min, "
+            "threshold_pace_s_per_km, threshold_hr, max_hr, effective_date, method, note, "
+            "recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                athlete_id,
+                values["vma_kmh"],
+                values["vo2max_ml_kg_min"],
+                values["threshold_pace_s_per_km"],
+                values["threshold_hr"],
+                values["max_hr"],
+                when.isoformat(),
+                method,
+                _text(note),
+                now_utc(),
+            ),
+        )
+        row_id = cursor.lastrowid
+        stored = _row_by_id(conn, "running_threshold_history", row_id)
+        history = History(conn, athlete_id)
+        outcomes = {
+            column: _write_outcome(history.running_rows, when.isoformat(), row_id or 0, column)
+            for column, given in values.items()
+            if given is not None
+        }
+        in_effect = history.running(None)
+        on_date = history.running(when.isoformat())
+
+    superseded_fields = {
+        column: outcome["superseded_by"]
+        for column, outcome in outcomes.items()
+        if outcome["superseded_by"]
+    }
+    result: dict[str, Any] = {
+        "stored": stored,
+        "in_effect_today": in_effect,
+        "is_current": not superseded_fields,
+    }
+    if superseded_fields:
+        result["note"] = (
+            "This entry is backdated for "
+            + ", ".join(
+                f"{column} (a later entry dated {row['effective_date']} still applies)"
+                for column, row in sorted(superseded_fields.items())
+            )
+            + ". It does not change what is in force today — see in_effect_today."
+        )
+    # Zones from the figures in force on this entry's own date.
+    if on_date:
+        if on_date.get("threshold_pace_s_per_km"):
+            result["pace_zones"] = pace_zones(on_date["threshold_pace_s_per_km"])
+        if on_date.get("vma_kmh"):
+            result["vma_pace_zones"] = vma_pace_zones(on_date["vma_kmh"])
+        if on_date.get("threshold_hr"):
+            result["hr_zones"] = hr_zones(on_date["threshold_hr"])
+            if on_date.get("threshold_hr_estimated"):
+                result["estimation_note"] = (
+                    f"No running threshold HR on file for {when.isoformat()}, so these zones "
+                    f"use {LTHR_FROM_MAX_HR:.0%} of max HR ({on_date['threshold_hr']} bpm) "
+                    "as an estimate."
+                )
+    return result
+
+
 def get_zones(as_of: str | None = None, athlete_id: int = DEFAULT_ATHLETE_ID) -> dict:
     """Power and heart-rate zones from the figures in effect on a date.
 
@@ -1605,6 +1882,69 @@ def get_zones(as_of: str | None = None, athlete_id: int = DEFAULT_ATHLETE_ID) ->
     else:
         result["threshold_hr"] = None
         result["hr_zones"] = []
+    return result
+
+
+def get_running_zones(as_of: str | None = None, athlete_id: int = DEFAULT_ATHLETE_ID) -> dict:
+    """Running pace, VMA and heart-rate zones from the figures in effect on a date.
+
+    `as_of` defaults to today. Pace zones come from the threshold pace when one
+    is on file, and from VMA otherwise — both are returned when both exist, so
+    the athlete can see where the two scales disagree.
+    """
+    when = as_of if as_of is None else parse_date(as_of, "as_of").isoformat()
+    with open_db() as conn:
+        history = History(conn, athlete_id)
+        running = history.running(when)
+
+    result: dict[str, Any] = {"as_of": when or date.today().isoformat()}
+    if not running:
+        result["running"] = None
+        result["pace_zones"] = []
+        result["vma_pace_zones"] = []
+        result["hr_zones"] = []
+        result["problem"] = (
+            "no running thresholds on file — log them with log_running_threshold "
+            "(VMA, threshold pace, threshold HR)"
+        )
+        return result
+
+    result["running"] = {
+        key: running.get(key)
+        for key in (
+            "vma_kmh",
+            "vo2max_ml_kg_min",
+            "threshold_pace_s_per_km",
+            "threshold_hr",
+            "max_hr",
+            "threshold_hr_estimated",
+            "effective_dates",
+            "extrapolated_backwards",
+        )
+    }
+    if running.get("threshold_pace_s_per_km"):
+        result["pace_zones"] = pace_zones(running["threshold_pace_s_per_km"])
+        result["threshold_pace"] = _pace_str(running["threshold_pace_s_per_km"])
+    else:
+        result["pace_zones"] = []
+    if running.get("vma_kmh"):
+        result["vma_pace_zones"] = vma_pace_zones(running["vma_kmh"])
+    else:
+        result["vma_pace_zones"] = []
+    if running.get("threshold_hr"):
+        result["hr_zones"] = hr_zones(running["threshold_hr"])
+        if running.get("threshold_hr_estimated"):
+            result["hr_zones_note"] = (
+                f"Running threshold HR estimated at {LTHR_FROM_MAX_HR:.0%} of max HR. "
+                "Treat these boundaries as approximate."
+            )
+    else:
+        result["hr_zones"] = []
+    if not running.get("threshold_pace_s_per_km") and not running.get("vma_kmh"):
+        result["problem"] = (
+            "no threshold pace or VMA on file — pace zones are unavailable; "
+            "log one with log_running_threshold"
+        )
     return result
 
 
@@ -3627,10 +3967,23 @@ def get_form(
         )
     if methods.get("hr"):
         result["mixed_methods_warning"] = (
-            f"{methods['hr']} activities were scored from heart rate rather than power. "
-            "hrTSS is not the same quantity as power TSS; a CTL built from both is an "
-            "approximation."
+            f"{methods['hr']} activities were scored from heart rate rather than power or "
+            "pace. hrTSS is not the same quantity as power TSS or pace-based rTSS; a CTL "
+            "built from several methods is an approximation."
         )
+    pace_vma = {k: v for k, v in methods.items() if k in ("power", "power_avg", "pace", "vma")}
+    if len(pace_vma) > 1:
+        detail = ", ".join(f"{v} by {k}" for k, v in sorted(pace_vma.items()))
+        note = (
+            f"Activities were scored by different methods ({detail}). Power TSS, pace-based "
+            "rTSS and VMA-based rTSS are different quantities on the same scale — the VMA "
+            "scale runs lower than the threshold-pace scale — so a CTL built from several "
+            "methods is an approximation."
+        )
+        if result.get("mixed_methods_warning"):
+            result["mixed_methods_warning"] += " " + note
+        else:
+            result["mixed_methods_warning"] = note
     return result
 
 
@@ -3921,6 +4274,7 @@ _EXPORT_TABLES = (
     "ftp_history",
     "weight_history",
     "hr_history",
+    "running_threshold_history",
     "activities",
     "activity_laps",
     "events",
@@ -4037,6 +4391,13 @@ _RESTORE_NUMERIC_COLUMNS: dict[str, dict[str, tuple[str, Any, bool]]] = {
         "max_hr": ("int", HR_LIMITS, True),
         "resting_hr": ("int", HR_LIMITS, True),
     },
+    "running_threshold_history": {
+        "vma_kmh": ("real", VMA_LIMITS_KMH, True),
+        "vo2max_ml_kg_min": ("real", VO2MAX_LIMITS_ML_KG_MIN, True),
+        "threshold_pace_s_per_km": ("real", THRESHOLD_PACE_LIMITS_S_PER_KM, True),
+        "threshold_hr": ("int", HR_LIMITS, True),
+        "max_hr": ("int", HR_LIMITS, True),
+    },
     # `athlete_id` is checked wherever it is half of a unique key, so two keys
     # that SQLite's affinity would make equal ("1" and 1) are compared as equal.
     "activities": {
@@ -4142,6 +4503,11 @@ _RESTORE_REQUIRED_COLUMNS: dict[str, dict[str, bool]] = {
         "recorded_at": False,
     },
     "hr_history": {"athlete_id": True, "effective_date": False, "recorded_at": False},
+    "running_threshold_history": {
+        "athlete_id": True,
+        "effective_date": False,
+        "recorded_at": False,
+    },
     "activities": {
         "athlete_id": True,
         "local_date": False,

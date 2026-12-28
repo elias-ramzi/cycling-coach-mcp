@@ -1098,6 +1098,70 @@ def get_zones(as_of: str | None = None) -> str:
 
 
 @app.tool()
+def log_running_threshold(
+    vma_kmh: float | None = None,
+    vo2max_ml_kg_min: float | None = None,
+    threshold_pace_s_per_km: float | None = None,
+    threshold_pace_min_per_km: str | None = None,
+    threshold_hr: int | None = None,
+    max_hr: int | None = None,
+    effective_date: str | None = None,
+    method: str | None = None,
+    note: str | None = None,
+) -> str:
+    """Record dated running thresholds: VMA, VO2max, threshold pace, threshold HR.
+
+    The running equivalents of log_ftp / log_hr. Any subset of fields may be
+    given — they are resolved per field on read, so logging a VO2max alone
+    never shadows a VMA recorded earlier. Give at least one.
+
+    - `vma_kmh`: Vitesse Maximale Aérobie in km/h — the speed at VO2max,
+      sustainable for roughly 6-8 minutes. Derived from a field test (e.g. a
+      half-marathon race speed x ~1.05) or a lab test.
+    - `vo2max_ml_kg_min`: VO2max in ml/kg/min, from a lab test or a watch
+      estimate. Informational; load is computed from VMA or pace, not VO2max.
+    - `threshold_pace_s_per_km`: pace at lactate threshold in seconds per km
+      (the running FTP — roughly one-hour race pace). Or pass
+      `threshold_pace_min_per_km` as a "M:SS" string ("5:30").
+    - `threshold_hr` / `max_hr`: running heart-rate figures. Running LTHR
+      often sits 5-10 bpm above cycling LTHR; do not reuse the cycling one.
+
+    Date each entry to when it was *established*, not to today. The response
+    carries the pace zones (from threshold pace and/or VMA) and HR zones in
+    force on that date.
+    """
+    return _coach(
+        coach.log_running_threshold,
+        vma_kmh=vma_kmh,
+        vo2max_ml_kg_min=vo2max_ml_kg_min,
+        threshold_pace_s_per_km=threshold_pace_s_per_km,
+        threshold_pace_min_per_km=threshold_pace_min_per_km,
+        threshold_hr=threshold_hr,
+        max_hr=max_hr,
+        effective_date=effective_date,
+        method=method,
+        note=note,
+    )
+
+
+@app.tool()
+def get_running_zones(as_of: str | None = None) -> str:
+    """Running pace, VMA and HR zones from the figures in effect on a date.
+
+    Pace zones come from the threshold pace when one is on file (the running
+    equivalent of power zones on %FTP), and from VMA otherwise. Both tables
+    are returned when both figures exist — threshold pace typically sits at
+    85-92% of VMA, so the two scales disagree slightly and seeing both is
+    useful.
+
+    Pass `as_of` with a run's date to see the zones that run was actually
+    performed against. Call this before quoting any target in min/km, and
+    again after any log_running_threshold.
+    """
+    return _coach(coach.get_running_zones, as_of=as_of)
+
+
+@app.tool()
 def add_event(
     name: str,
     event_date: str,

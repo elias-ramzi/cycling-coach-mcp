@@ -56,6 +56,44 @@ HR_ZONES: tuple[tuple[str, str, float, float | None], ...] = (
 # side, and every HR zone shifts with it. Flagged wherever it is used.
 LTHR_FROM_MAX_HR = 0.92
 
+# Running pace zones as fractions of threshold pace (seconds per km at lactate
+# threshold, the running equivalent of FTP). Slower paces are easier, so the
+# fractions run the opposite way from power: z1 is the SLOWEST band (highest
+# seconds/km), the top zone the fastest. Boundaries are inclusive-low on the
+# speed axis, which means inclusive-high on the pace axis — a pace exactly at
+# a boundary belongs to the easier zone, matching how power zones round.
+PACE_ZONES: tuple[tuple[str, str, float, float | None], ...] = (
+    ("z1", "Recovery", 1.20, None),
+    ("z2", "Aerobic", 1.10, 1.20),
+    ("z3", "Tempo", 1.03, 1.10),
+    ("z4", "Threshold", 0.98, 1.03),
+    ("z5a", "Just over threshold", 0.94, 0.98),
+    ("z5b", "VO2max", 0.88, 0.94),
+    ("z5c", "Anaerobic", None, 0.88),
+)
+
+# Running pace zones as fractions of VMA speed (km/h). Used when a threshold
+# pace is unknown but a VMA is on file. VMA is the speed at which VO2max is
+# reached and can be sustained for roughly 6-8 minutes; threshold pace typically
+# sits around 85-92% of it. Here the fractions are of SPEED, so z1 is the
+# slowest band (lowest fraction) and the top zone fastest — the same direction
+# as the power zones.
+VMA_PACE_ZONES: tuple[tuple[str, str, float, float | None], ...] = (
+    ("z1", "Recovery", 0.0, 0.65),
+    ("z2", "Aerobic", 0.65, 0.75),
+    ("z3", "Tempo", 0.75, 0.85),
+    ("z4", "Threshold", 0.85, 0.92),
+    ("z5a", "Just over threshold", 0.92, 0.95),
+    ("z5b", "VO2max", 0.95, 1.00),
+    ("z5c", "Anaerobic", 1.00, None),
+)
+
+# Plausible ranges for running thresholds. Outside these a value is far more
+# likely a wrong unit or a wrong field than a real measurement.
+VMA_LIMITS_KMH = (6.0, 25.0)
+VO2MAX_LIMITS_ML_KG_MIN = (20.0, 90.0)
+THRESHOLD_PACE_LIMITS_S_PER_KM = (120.0, 480.0)
+
 # The 20-minute test convention: FTP is 95% of the best 20-minute average.
 TWENTY_MINUTE_FACTOR = 0.95
 
@@ -213,10 +251,12 @@ class Load:
     """One activity's training load, and how honestly it was arrived at."""
 
     tss: float | None
-    method: str  # "power" | "power_avg" | "hr" | "none"
+    method: str  # "power" | "power_avg" | "hr" | "pace" | "vma" | "none"
     intensity_factor: float | None = None
     ftp_used: int | None = None
     threshold_hr_used: int | None = None
+    threshold_pace_used_s_per_km: float | None = None
+    vma_used_kmh: float | None = None
     reason: str | None = None
     flags: list[str] = field(default_factory=list)
 
@@ -231,6 +271,10 @@ class Load:
             result["ftp_used_w"] = self.ftp_used
         if self.threshold_hr_used is not None:
             result["threshold_hr_used_bpm"] = self.threshold_hr_used
+        if self.threshold_pace_used_s_per_km is not None:
+            result["threshold_pace_used"] = _pace_str(self.threshold_pace_used_s_per_km)
+        if self.vma_used_kmh is not None:
+            result["vma_used_kmh"] = round(self.vma_used_kmh, 1)
         if self.reason:
             result["reason"] = self.reason
         if self.flags:
@@ -283,6 +327,221 @@ def hr_tss(duration_s: float, avg_hr: float, threshold_hr: int) -> float:
     to make fine judgements about it.
     """
     return training_stress_score(duration_s, avg_hr / threshold_hr)
+
+
+# --------------------------------------------------------------------------
+# running: pace zones and load
+# --------------------------------------------------------------------------
+
+
+def _pace_str(s_per_km: float) -> str:
+    """A seconds-per-km pace as 'M:SS/km'."""
+    minutes = int(s_per_km // 60)
+    seconds = round(s_per_km - minutes * 60)
+    if seconds == 60:
+        minutes += 1
+        seconds = 0
+    return f"{minutes}:{seconds:02d}/km"
+
+
+def pace_zones(threshold_pace_s_per_km: float) -> list[dict]:
+    """The running pace zones in min/km for a threshold pace.
+
+    The fractions in `PACE_ZONES` are of threshold pace, and a HIGHER fraction
+    means a SLOWER pace (more seconds per km). Zone boundaries are therefore
+    read off the pace axis in reverse: z1's low bound is the slowest pace in
+    the table. Each zone carries both the pace range and the speed range so a
+    watch face and a plan can use whichever the athlete reads.
+    """
+    zones = []
+    for key, label, low, high in PACE_ZONES:
+        # `low` and `high` are fractions of threshold pace. On the pace axis
+        # (s/km) a larger fraction is a slower pace, so the zone's slowest
+        # pace is high * threshold and its fastest is low * threshold. The
+        # top zone (z1) has no upper fraction — it extends to zero speed.
+        slow_s = high * threshold_pace_s_per_km if high is not None else None
+        fast_s = low * threshold_pace_s_per_km if low is not None else None
+        zone: dict[str, Any] = {
+            "zone": key,
+            "label": label,
+            "low_pct": round(low * 100) if low is not None else None,
+            "high_pct": round(high * 100) if high is not None else None,
+        }
+        if fast_s is not None:
+            zone["fast_pace_s_per_km"] = round(fast_s)
+            zone["fast_pace"] = _pace_str(fast_s)
+        if slow_s is not None:
+            zone["slow_pace_s_per_km"] = round(slow_s)
+            zone["slow_pace"] = _pace_str(slow_s)
+        if fast_s is not None and slow_s is not None:
+            zone["range_pace"] = f"{_pace_str(fast_s)} - {_pace_str(slow_s)}"
+        elif fast_s is not None:
+            zone["range_pace"] = f"< {_pace_str(fast_s)}"
+        elif slow_s is not None:
+            zone["range_pace"] = f"> {_pace_str(slow_s)}"
+        else:
+            zone["range_pace"] = "any"
+        zones.append(zone)
+    return zones
+
+
+def vma_pace_zones(vma_kmh: float) -> list[dict]:
+    """The running pace zones in min/km for a VMA (km/h).
+
+    The fractions in `VMA_PACE_ZONES` are of VMA SPEED, so they run the same
+    direction as the power zones: z1 is the slowest band. Each zone's pace
+    range is derived by converting the speed bounds to seconds per km.
+    """
+    zones = []
+    for key, label, low, high in VMA_PACE_ZONES:
+        fast_kmh = high * vma_kmh if high is not None else None
+        slow_kmh = low * vma_kmh if low is not None else None
+        zone: dict[str, Any] = {
+            "zone": key,
+            "label": label,
+            "low_pct_vma": round(low * 100) if low is not None else None,
+            "high_pct_vma": round(high * 100) if high is not None else None,
+        }
+        # speed km/h -> pace s/km: 3600 / speed
+        fast_s = 3600.0 / fast_kmh if fast_kmh else None
+        slow_s = 3600.0 / slow_kmh if slow_kmh and slow_kmh > 0 else None
+        if fast_s is not None:
+            zone["fast_pace_s_per_km"] = round(fast_s)
+            zone["fast_pace"] = _pace_str(fast_s)
+        if slow_s is not None:
+            zone["slow_pace_s_per_km"] = round(slow_s)
+            zone["slow_pace"] = _pace_str(slow_s)
+        if fast_s is not None and slow_s is not None:
+            zone["range_pace"] = f"{_pace_str(fast_s)} - {_pace_str(slow_s)}"
+        elif fast_s is not None:
+            zone["range_pace"] = f"< {_pace_str(fast_s)}"
+        elif slow_s is not None:
+            zone["range_pace"] = f"> {_pace_str(slow_s)}"
+        else:
+            zone["range_pace"] = "any"
+        zones.append(zone)
+    return zones
+
+
+def pace_tss(duration_s: float, distance_m: float, threshold_pace_s_per_km: float) -> float:
+    """rTSS from pace: IF = threshold_pace / avg_pace.
+
+    The running equivalent of power TSS. Average pace is derived from distance
+    and duration (elapsed, matching how the cycling path uses elapsed duration
+    against NP). A faster run than threshold pace gives IF > 1; one hour at
+    threshold pace scores 100 by construction, same scale as cycling TSS.
+
+    Unlike power, pace already folds in terrain only partially — a trail run
+    with 1000 m of climbing at the same average pace as a flat road run costs
+    far more, and this number cannot see that. Read rTSS as a floor on hilly
+    terrain, not a measurement of it.
+    """
+    if distance_m <= 0 or duration_s <= 0:
+        return 0.0
+    avg_pace_s_per_km = duration_s / (distance_m / 1000.0)
+    if avg_pace_s_per_km <= 0:
+        return 0.0
+    intensity_factor = threshold_pace_s_per_km / avg_pace_s_per_km
+    return training_stress_score(duration_s, intensity_factor)
+
+
+def vma_tss(duration_s: float, distance_m: float, vma_kmh: float) -> float:
+    """rTSS from VMA: IF = avg_speed / VMA.
+
+    Used when no threshold pace is on file but a VMA is. Threshold pace
+    typically sits at 85-92% of VMA, so an hour at threshold scores 72-85
+    rather than 100 — this scale runs slightly lower than the pace-based one
+    and the two should not be mixed in one total without saying so.
+    """
+    if distance_m <= 0 or duration_s <= 0 or vma_kmh <= 0:
+        return 0.0
+    avg_speed_kmh = (distance_m / 1000.0) / (duration_s / 3600.0)
+    intensity_factor = avg_speed_kmh / vma_kmh
+    return training_stress_score(duration_s, intensity_factor)
+
+
+def compute_running_load(
+    activity: dict,
+    threshold_pace_s_per_km: float | None,
+    vma_kmh: float | None,
+    threshold_hr: int | None,
+    threshold_hr_estimated: bool = False,
+) -> Load:
+    """The load for one running activity, preferring pace and saying which it used.
+
+    Order: average pace against the threshold pace in effect on the run's own
+    date; then average speed against VMA (flagged, because the VMA scale runs
+    lower than the threshold-pace scale); then heart rate against the running
+    threshold HR; then nothing, with a reason.
+
+    `duration_s` is elapsed time as Garmin reported it, and average pace is
+    derived from `distance_m` over that duration — stops and walks count
+    against the pace, which is the honest reading for a trail run where the
+    climbs are walked.
+    """
+    duration = _positive(activity.get("duration_s"))
+    if duration is None:
+        return Load(None, "none", reason="the activity has no duration")
+
+    distance = _positive(activity.get("distance_m"))
+
+    if distance and threshold_pace_s_per_km:
+        avg_pace = duration / (distance / 1000.0)
+        return Load(
+            tss=pace_tss(duration, distance, threshold_pace_s_per_km),
+            method="pace",
+            intensity_factor=threshold_pace_s_per_km / avg_pace,
+            threshold_pace_used_s_per_km=threshold_pace_s_per_km,
+        )
+
+    if distance and vma_kmh:
+        avg_speed = (distance / 1000.0) / (duration / 3600.0)
+        return Load(
+            tss=vma_tss(duration, distance, vma_kmh),
+            method="vma",
+            intensity_factor=avg_speed / vma_kmh,
+            vma_used_kmh=vma_kmh,
+            flags=["vma_based"],
+            reason=(
+                "scored against VMA rather than threshold pace. The VMA scale runs "
+                "lower than the threshold-pace scale (threshold is ~85-92% of VMA), "
+                "so do not compare this number against a pace-based rTSS."
+            ),
+        )
+
+    avg_hr = _positive(activity.get("avg_hr"))
+    if threshold_hr and avg_hr:
+        flags = ["hr_based"]
+        if threshold_hr_estimated:
+            flags.append("threshold_hr_estimated")
+        return Load(
+            tss=hr_tss(duration, avg_hr, threshold_hr),
+            method="hr",
+            intensity_factor=avg_hr / threshold_hr,
+            threshold_hr_used=threshold_hr,
+            flags=flags,
+            reason=(
+                "heart-rate based. Not comparable with a pace-based rTSS: it cannot "
+                "see pace variability and cardiac drift inflates long runs."
+            ),
+        )
+
+    if distance and not threshold_pace_s_per_km and not vma_kmh:
+        return Load(
+            None,
+            "none",
+            reason=(
+                "distance was recorded but no running threshold (pace or VMA) is on "
+                "file for that date — log one with log_running_threshold"
+            ),
+        )
+    if avg_hr and not threshold_hr:
+        return Load(
+            None,
+            "none",
+            reason="only heart rate was recorded, and no running threshold HR is on file",
+        )
+    return Load(None, "none", reason="the activity has neither distance nor heart rate")
 
 
 def _dict(row: sqlite3.Row | None) -> dict | None:

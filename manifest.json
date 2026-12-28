@@ -100,6 +100,14 @@
       "description": "Power and HR zones from the figures in effect on a date"
     },
     {
+      "name": "log_running_threshold",
+      "description": "Append dated running thresholds: VMA, VO2max, threshold pace, threshold HR"
+    },
+    {
+      "name": "get_running_zones",
+      "description": "Running pace, VMA and HR zones from the figures in effect on a date"
+    },
+    {
       "name": "add_event",
       "description": "Record a race or objective — what the training is for"
     },
