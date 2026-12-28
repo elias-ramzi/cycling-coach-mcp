@@ -41,20 +41,44 @@ _SWIMMING_MARKERS = ("swimming", "swim")
 
 # Fields read straight off the activity, in the order they are looked for. The
 # first key present wins; each is a real name seen in Garmin MCP output.
+#
+# The `*_meters` / `*_seconds` / `*_bpm` / `*_watts` names are the curated
+# shape the local garmin_mcp fork emits (its get_activities* and get_activity
+# rename Garmin's fields and drop the rest): same numbers, other keys, so they
+# are tolerated here rather than retyped by the model between the two tools.
+# `start_time` is that fork's name for `startTimeLocal` — a wall clock, never
+# UTC — and sits last so an explicit local or GMT key always wins.
 _ALIASES: dict[str, tuple[str, ...]] = {
     "garmin_activity_id": ("activityId", "activity_id", "id"),
     "name": ("activityName", "activity_name", "name"),
-    "start_time_local": ("startTimeLocal", "start_time_local"),
+    "start_time_local": ("startTimeLocal", "start_time_local", "start_time"),
     "start_time_utc": ("startTimeGMT", "startTimeGmt", "start_time_gmt", "startTimeUtc"),
-    "duration_s": ("duration", "elapsedDuration", "elapsed_duration", "durationInSeconds"),
-    "moving_duration_s": ("movingDuration", "moving_duration"),
-    "distance_m": ("distance", "distanceInMeters"),
-    "elevation_gain_m": ("elevationGain", "elevation_gain", "totalElevationGain"),
-    "avg_hr": ("averageHR", "averageHr", "avgHr", "average_hr"),
-    "max_hr": ("maxHR", "maxHr", "max_hr"),
-    "avg_power": ("avgPower", "averagePower", "average_power"),
-    "max_power": ("maxPower", "max_power"),
-    "normalized_power": ("normPower", "normalizedPower", "normalized_power"),
+    "duration_s": (
+        "duration",
+        "elapsedDuration",
+        "elapsed_duration",
+        "durationInSeconds",
+        "duration_seconds",
+        "elapsed_duration_seconds",
+    ),
+    "moving_duration_s": ("movingDuration", "moving_duration", "moving_duration_seconds"),
+    "distance_m": ("distance", "distanceInMeters", "distance_meters"),
+    "elevation_gain_m": (
+        "elevationGain",
+        "elevation_gain",
+        "totalElevationGain",
+        "elevation_gain_meters",
+    ),
+    "avg_hr": ("averageHR", "averageHr", "avgHr", "average_hr", "avg_hr_bpm"),
+    "max_hr": ("maxHR", "maxHr", "max_hr", "max_hr_bpm"),
+    "avg_power": ("avgPower", "averagePower", "average_power", "avg_power_watts"),
+    "max_power": ("maxPower", "max_power", "max_power_watts"),
+    "normalized_power": (
+        "normPower",
+        "normalizedPower",
+        "normalized_power",
+        "normalized_power_watts",
+    ),
     "calories": ("calories", "activeKilocalories"),
 }
 

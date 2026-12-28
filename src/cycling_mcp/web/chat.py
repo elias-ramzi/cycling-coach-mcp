@@ -5,9 +5,11 @@ its instructions, the same tools, the same database. It runs on the user's
 Claude Code login (the Agent SDK drives the `claude` CLI), so there is no API key
 to manage.
 
-The model gets this server's nutrition tools and nothing else. No shell, no
-files, no web: it is a food log with a conversation attached, and a prompt that
-talks it into reading a file should find no tool to do it with.
+The model gets this server's nutrition tools and, when the Garmin MCP is
+connected, a read-only window onto Garmin Connect plus the coach tools that
+store what it reads. No shell, no files, no web: it is a food log with a
+conversation attached, and a prompt that talks it into reading a file should
+find no tool to do it with.
 """
 
 from __future__ import annotations
@@ -51,6 +53,52 @@ WRITE_TOOLS = (
 )
 ALLOWED_TOOLS = tuple(f"mcp__{SERVER_NAME}__{name}" for name in (*READ_TOOLS, *WRITE_TOOLS))
 
+GARMIN_SERVER_NAME = "garmin"
+
+#: The Garmin MCP tools the chat may call, each named explicitly. Read-only:
+#: the chat reads your rides, never writes to Garmin — uploading and deleting
+#: stay in the skills, in front of a human.
+GARMIN_READ_TOOLS = (
+    "get_activities",
+    "get_activities_by_date",
+    "get_activities_fordate",
+    "get_activity",
+)
+
+#: The coach tools that close the loop over what the Garmin tools return:
+#: store it, payload unchanged, and see what is already stored.
+GARMIN_SYNC_TOOLS = ("import_activities", "list_activities")
+
+#: Where the Garmin MCP server lives when CYCLING_COACH_GARMIN_MCP does not say.
+GARMIN_MCP_DEFAULT = Path.home() / "garmin_mcp" / ".venv" / "bin" / "garmin-mcp"
+
+#: A succeeded write that changes what the page shows asks it to refresh.
+REFRESH_ON = frozenset((*WRITE_TOOLS, "import_activities"))
+
+
+def allowed_tools(with_garmin: bool) -> list[str]:
+    """The chat's whole tool surface. With the Garmin MCP connected it also gets
+    the read-only Garmin tools and the coach tools that store what they return."""
+    tools = list(ALLOWED_TOOLS)
+    if with_garmin:
+        tools += [f"mcp__{GARMIN_SERVER_NAME}__{name}" for name in GARMIN_READ_TOOLS]
+        tools += [f"mcp__{SERVER_NAME}__{name}" for name in GARMIN_SYNC_TOOLS]
+    return tools
+
+
+def _garmin_command() -> str | None:
+    """The Garmin MCP server's command, or None when it is not installed here.
+
+    CYCLING_COACH_GARMIN_MCP names the executable; without it the default
+    counts only when the file is actually there, so a machine without the
+    Garmin MCP gets today's chat, not a chat that fails to start.
+    """
+    command = os.environ.get("CYCLING_COACH_GARMIN_MCP") or None
+    if command is not None:
+        return command
+    return str(GARMIN_MCP_DEFAULT) if GARMIN_MCP_DEFAULT.exists() else None
+
+
 APP_NOTE = """\
 ## Dans l'application Cuisine
 
@@ -60,8 +108,17 @@ La date locale de l'athlète aujourd'hui est {today}. Passe-la toujours aux outi
 (`date`, `log_date`) : la date du serveur peut être différente.
 L'application affiche déjà la journée ; après une écriture (log_food, log_meal, …)
 elle se rafraîchit d'elle-même, inutile de recopier tout le bilan.
-Tu n'as que les outils nutrition de ce serveur : pas de fichiers, pas de web.
+Pas de fichiers, pas de web.{garmin_note}
 """
+
+GARMIN_NOTE = """
+Tu es aussi connecté à Garmin Connect, en LECTURE SEULE
+(get_activities, get_activities_by_date, get_activities_fordate, get_activity).
+Quand l'athlète te demande d'importer ses sorties, ou te parle d'une sortie :
+lis-la depuis Garmin et passe le résultat TEL QUEL à import_activities, sans
+rien y changer — ni retaper les chiffres, ni ajouter, ni retirer de champs —
+et list_activities montre ce qui est déjà enregistré. Tu n'écris JAMAIS dans
+Garmin : pas d'upload, pas de suppression, pas de modification."""
 
 
 class ChatBackend(Protocol):
@@ -70,16 +127,20 @@ class ChatBackend(Protocol):
     ) -> AsyncIterator[dict[str, Any]]: ...
 
 
-def system_prompt(today: str) -> str:
+def system_prompt(today: str, with_garmin: bool = False) -> str:
     skills = {skill.name: skill for skill in load_skills()}
     skill = skills.get("nutrition")
     body = skill.body if skill else ""
-    return f"{body}\n\n{APP_NOTE.format(today=today)}"
+    note = APP_NOTE.format(today=today, garmin_note=GARMIN_NOTE if with_garmin else "")
+    return f"{body}\n\n{note}"
 
 
 def short_tool_name(name: str) -> str:
-    prefix = f"mcp__{SERVER_NAME}__"
-    return name[len(prefix) :] if name.startswith(prefix) else name
+    for server in (SERVER_NAME, GARMIN_SERVER_NAME):
+        prefix = f"mcp__{server}__"
+        if name.startswith(prefix):
+            return name[len(prefix) :]
+    return name
 
 
 def chat_home() -> Path:
@@ -104,19 +165,23 @@ def build_options(session_id: str | None, today: str):
     env = {"PYTHONPATH": os.pathsep.join(filter(None, [package_root, inherited]))}
     if os.environ.get("CYCLING_COACH_DB"):
         env["CYCLING_COACH_DB"] = os.environ["CYCLING_COACH_DB"]
+    garmin_command = _garmin_command()
+    mcp_servers = {
+        SERVER_NAME: {
+            "type": "stdio",
+            "command": sys.executable,
+            "args": ["-m", "cycling_mcp"],
+            "env": env,
+        }
+    }
+    if garmin_command is not None:
+        mcp_servers[GARMIN_SERVER_NAME] = {"type": "stdio", "command": garmin_command}
     return ClaudeAgentOptions(
-        system_prompt=system_prompt(today),
-        mcp_servers={
-            SERVER_NAME: {
-                "type": "stdio",
-                "command": sys.executable,
-                "args": ["-m", "cycling_mcp"],
-                "env": env,
-            }
-        },
-        # No built-in tools at all, only this server's, each named explicitly.
+        system_prompt=system_prompt(today, with_garmin=garmin_command is not None),
+        mcp_servers=mcp_servers,
+        # No built-in tools at all, only these servers', each named explicitly.
         tools=[],
-        allowed_tools=list(ALLOWED_TOOLS),
+        allowed_tools=allowed_tools(with_garmin=garmin_command is not None),
         strict_mcp_config=True,
         # Ignore the user's own settings, CLAUDE.md files and plugins: the chat's
         # behaviour is defined here, not by whatever ~/.claude holds today.
@@ -162,9 +227,15 @@ class AgentSdkChat:
                         # back to the whole text so nothing is lost.
                         yield {"type": "text", "text": block.text}
                     elif isinstance(block, ToolUseBlock):
-                        name = short_tool_name(block.name)
-                        pending[block.id] = name
-                        yield {"type": "tool", "id": block.id, "name": name, "input": block.input}
+                        # The full name stays in `pending`: the result event needs
+                        # the server, whose tools do not share one result shape.
+                        pending[block.id] = block.name
+                        yield {
+                            "type": "tool",
+                            "id": block.id,
+                            "name": short_tool_name(block.name),
+                            "input": block.input,
+                        }
                 streamed_text = False
             elif isinstance(item, UserMessage) and isinstance(item.content, list):
                 for block in item.content:
@@ -182,13 +253,18 @@ class AgentSdkChat:
 def tool_result_event(name: str, content: Any, is_error: bool) -> dict[str, Any]:
     """A tool call finished. A write that succeeded tells the page to refresh.
 
-    The MCP result is the `{"ok": ...}` JSON string from `responses.call`; a
-    refusal comes back as `ok: false` inside a successful tool call, so the tool
-    error flag alone would call a refused log a success.
+    The cycling server's result is the `{"ok": ...}` JSON string from
+    `responses.call`; a refusal comes back as `ok: false` inside a successful
+    tool call, so the tool error flag alone would call a refused log a success.
+    The Garmin MCP carries no such envelope: for its tools the transport's
+    error flag is the whole signal. `name` may be the full `mcp__server__tool`
+    name or the short one; the event carries the short one either way.
     """
-    ok = not is_error and _reported_ok(_result_text(content))
-    event: dict[str, Any] = {"type": "tool_result", "name": name, "ok": ok}
-    if ok and name in WRITE_TOOLS:
+    short = short_tool_name(name)
+    garmin = name.startswith(f"mcp__{GARMIN_SERVER_NAME}__")
+    ok = not is_error and (garmin or _reported_ok(_result_text(content)))
+    event: dict[str, Any] = {"type": "tool_result", "name": short, "ok": ok}
+    if ok and short in REFRESH_ON:
         event["refresh"] = True
     return event
 

@@ -11,7 +11,7 @@ and computes from what they actually rode, and a nutrition layer over the same f
 spec (JSON) → validate → resolved Workout tree ──┬── render_zwo    → .zwo   (MyWhoosh)
                        (power as fractions of FTP)└── render_garmin → JSON   (Garmin)
 
-Garmin MCP ──(the model pastes the JSON)──> coach.py ──> coach.db ──> load · form · compliance
+Garmin MCP ──(the model pastes the JSON — the Cuisine chat does it itself)──> coach.py ──> coach.db ──> load · form · compliance
                                                             ↕
                                        nutrition.py ──> food log · targets · the week
 ```
@@ -34,7 +34,7 @@ what the training tables say about that date.
 | `skills.py` | load `.agents/skills/*/SKILL.md` and serve them as MCP prompts. |
 | `server.py` | the MCP tool surface. Thin — logic lives in the modules above. |
 | `responses.py` | `call`: one operation, its refusal turned into `{ok: false, error}`. Shared by `server.py` and the web app so both report a refusal identically. |
-| `web/` | Cuisine, the nutrition web UI (`cycling-coach-web`, extra `[web]`): Starlette routes over the same functions, a no-build frontend in `web/static/`, and a coach chat that drives *this* MCP server through the Claude Agent SDK. A separate process — see [docs/web.md](docs/web.md). |
+| `web/` | Cuisine, the nutrition web UI (`cycling-coach-web`, extra `[web]`): Starlette routes over the same functions, a no-build frontend in `web/static/`, and a coach chat that drives *this* MCP server through the Claude Agent SDK — plus, when installed, read-only access to the Garmin MCP so the chat can import rides itself. A separate process — see [docs/web.md](docs/web.md). |
 
 **Fractions of FTP are the internal currency.** Watts are converted in at parse time and out at
 render time. If you find yourself carrying watts through the middle of the pipeline, that's a smell.
@@ -73,7 +73,9 @@ of a human — a MyWhoosh export spends a finite slot credit. The web app (`web/
 the repo that listens on a socket, and it is opt-in: its own extra, its own entry point, bound to
 localhost unless started with `--lan`, which requires a token. It never accepts `athlete_id` from
 the page, never exposes `import_data`/`export_data`, and its chat gets this server's nutrition tools
-and nothing else.
+plus — when the Garmin MCP is installed — read-only Garmin reads and the
+`import_activities`/`list_activities` pair that stores what they return, payload unchanged. The chat
+never holds a Garmin write tool: uploading and deleting stay in the skills, in front of a human.
 
 **Purity is scoped, not absolute.** Renderers, metrics and verification are pure. The coach layer
 writes one SQLite file, at `~/.cycling-coach/coach.db` or `CYCLING_COACH_DB`. Say it that way —
@@ -92,7 +94,10 @@ null and a reason, never a zero — a zero is indistinguishable from a rest day.
 **Import tools take Garmin's own shapes.** Never design a coach tool that requires the model to
 retype numeric fields into a clean schema. Every retyped digit is a corruption opportunity, and a
 mistyped average power is a load that is wrong and looks reasonable. Tolerate the shapes, keep
-unknown keys, and never overwrite a stored value with a null.
+unknown keys, and never overwrite a stored value with a null. The local `garmin_mcp` fork curates
+its outputs into snake_case names with units in the key (`duration_seconds`, `avg_power_watts`);
+`_ALIASES` in `garmin_import.py` carries those names too, so a payload crosses from Garmin to the
+database unchanged.
 
 **Coaching judgement lives in the `coaching` skill, not in code.** The server stores, computes and
 refuses. What to do about a missed Tuesday is the skill's business. The same split holds for

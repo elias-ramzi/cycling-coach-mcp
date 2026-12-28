@@ -21,6 +21,12 @@ const TOOL_LABELS = {
   save_meal: "enregistre le repas",
   confirm_targets: "enregistre les objectifs",
   log_weight: "enregistre la pesée",
+  get_activities: "lit Garmin",
+  get_activities_by_date: "lit Garmin",
+  get_activities_fordate: "lit Garmin",
+  get_activity: "lit la sortie Garmin",
+  import_activities: "importe les sorties",
+  list_activities: "lit le journal",
 };
 
 // Offered on the empty conversation, in the order the welcome sentence names

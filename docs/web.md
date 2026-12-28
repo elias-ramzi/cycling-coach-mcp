@@ -59,6 +59,16 @@ It drives this package's own MCP server, started as a subprocess, with:
 - **no built-in tools at all**: no shell, no files, no web.
 - **none of your own Claude settings**: no `CLAUDE.md`, plugins or permission rules.
 
+**Garmin, read-only, when it is installed.** If the Garmin MCP server is found — at
+`~/garmin_mcp/.venv/bin/garmin-mcp`, or wherever `CYCLING_COACH_GARMIN_MCP` points — the chat
+starts it as a second subprocess and may also call `get_activities`, `get_activities_by_date`,
+`get_activities_fordate` and `get_activity`, plus this server's `import_activities` and
+`list_activities`. That is the whole loop: "import my rides from this week" reads them from Garmin
+and hands the payload to `import_activities` **unchanged** — the import reads the fork's curated
+field names where they are, so no digit is retyped between the two tools. No Garmin write tool is
+ever offered: uploading and deleting stay in the skills, in front of a human. Without the server
+the chat is exactly the nutrition chat above.
+
 Deleting a food or a meal, and exporting or restoring the database, are left to the UI or a full
 Claude session. A conversation lasts for the day and is resumed from the browser's storage.
 

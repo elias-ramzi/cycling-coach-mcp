@@ -140,6 +140,82 @@ def test_unknown_keys_are_carried_rather_than_rejected():
     assert reason is None and row["garmin_activity_id"] == "1662651131"
 
 
+# The curated shape the local garmin_mcp fork emits: its get_activities* tools
+# rename Garmin's fields (snake_case, units in the name) and drop the rest,
+# and get_activity does the same one activity at a time. The import reads them
+# where they are rather than asking the model to retype the numbers back into
+# Garmin's spelling — every retyped digit is a corruption opportunity.
+CURATED_LIST = {
+    "count": 1,
+    "page": 0,
+    "page_size": 100,
+    "has_more": False,
+    "date_range": {"start": "2026-12-22", "end": "2026-12-28"},
+    "activities": [
+        {
+            "id": 25535162050,
+            "name": "Paris Course à pied",
+            "type": "running",
+            "event_type": "uncategorized",
+            "start_time": "2026-12-28 14:50:45",
+            "distance_meters": 5023.5,
+            "duration_seconds": 1943.761,
+            "calories": 416.0,
+            "avg_hr_bpm": 152,
+            "max_hr_bpm": 171,
+        }
+    ],
+}
+
+CURATED_DETAIL = {
+    "id": 25535162050,
+    "name": "Paris Course à pied",
+    "type": "running",
+    "event_type": "uncategorized",
+    "parent_type": 17,
+    "start_time_local": "2026-12-28T14:50:45.0",
+    "start_time_gmt": "2026-12-28T13:50:45.0",
+    "duration_seconds": 1943.761,
+    "moving_duration_seconds": 1874.643,
+    "elapsed_duration_seconds": 1943.761,
+    "distance_meters": 5023.5,
+    "avg_hr_bpm": 152,
+    "max_hr_bpm": 171,
+    "calories": 416.0,
+    "avg_power_watts": 210.0,
+    "max_power_watts": 430.0,
+    "normalized_power_watts": 225.0,
+    "elevation_gain_meters": 32.0,
+}
+
+
+def test_the_curated_list_shape_is_read_where_it_is():
+    activities = as_activity_list(CURATED_LIST)
+    assert len(activities) == 1
+    row, reason = normalize_activity(activities[0])
+    assert reason is None
+    assert row["garmin_activity_id"] == "25535162050"
+    assert row["sport"] == "running" and row["sub_sport"] == "running"
+    assert row["local_date"] == "2026-12-28"
+    assert row["duration_s"] == 1943.761
+    assert row["distance_m"] == 5023.5
+    assert row["avg_hr"] == 152 and row["max_hr"] == 171
+    assert row["calories"] == 416.0
+
+
+def test_the_curated_detail_shape_keeps_its_power():
+    """The detail fetch is where power lives; losing it would zero the load."""
+    row, reason = normalize_activity(CURATED_DETAIL)
+    assert reason is None
+    assert row["start_time_utc"] == "2026-12-28T13:50:45"
+    assert row["local_date"] == "2026-12-28"
+    assert row["moving_duration_s"] == 1874.643
+    assert row["avg_power"] == 210.0
+    assert row["max_power"] == 430.0
+    assert row["normalized_power"] == 225.0
+    assert row["elevation_gain_m"] == 32.0
+
+
 def test_an_activity_without_an_id_is_rejected_with_the_reason():
     row, reason = normalize_activity({k: v for k, v in RIDE.items() if k != "activityId"})
     assert row is None

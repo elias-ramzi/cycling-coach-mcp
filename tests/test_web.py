@@ -25,7 +25,10 @@ from cycling_mcp.web import auth
 from cycling_mcp.web.app import CSP, OPERATIONS, Settings, create_app
 from cycling_mcp.web.chat import (
     ALLOWED_TOOLS,
+    GARMIN_READ_TOOLS,
+    GARMIN_SYNC_TOOLS,
     WRITE_TOOLS,
+    allowed_tools,
     build_options,
     system_prompt,
     tool_result_event,
@@ -302,6 +305,47 @@ def test_the_chat_may_only_use_this_servers_nutrition_tools():
         assert names <= {tool.name for tool in registered.list_tools()}
 
 
+def test_the_garmin_connection_is_read_only_and_deliberate():
+    # The whole Garmin surface, pinned: adding a tool here — above all a write
+    # to Garmin — is a deliberate act, not a drift.
+    assert GARMIN_READ_TOOLS == (
+        "get_activities",
+        "get_activities_by_date",
+        "get_activities_fordate",
+        "get_activity",
+    )
+    assert GARMIN_SYNC_TOOLS == ("import_activities", "list_activities")
+    surface = allowed_tools(with_garmin=True)
+    garmin = {t.removeprefix("mcp__garmin__") for t in surface if t.startswith("mcp__garmin__")}
+    assert garmin == set(GARMIN_READ_TOOLS)
+    cycling = {t.removeprefix("mcp__cycling__") for t in surface if t.startswith("mcp__cycling__")}
+    assert cycling >= set(GARMIN_SYNC_TOOLS)
+    registered = getattr(server.app, "_tool_manager", None)
+    if registered is not None:
+        assert set(GARMIN_SYNC_TOOLS) <= {tool.name for tool in registered.list_tools()}
+    assert allowed_tools(with_garmin=False) == list(ALLOWED_TOOLS)
+
+
+def test_the_chat_connects_the_garmin_mcp_when_it_is_installed(monkeypatch):
+    pytest.importorskip("claude_agent_sdk")
+    monkeypatch.setenv("CYCLING_COACH_GARMIN_MCP", "/opt/garmin-mcp")
+    options = build_options(None, DAY)
+    assert options.mcp_servers["garmin"] == {"type": "stdio", "command": "/opt/garmin-mcp"}
+    assert "mcp__garmin__get_activities" in options.allowed_tools
+    assert "mcp__cycling__import_activities" in options.allowed_tools
+    assert "LECTURE SEULE" in options.system_prompt
+
+
+def test_the_chat_without_the_garmin_mcp_keeps_todays_surface(monkeypatch):
+    pytest.importorskip("claude_agent_sdk")
+    monkeypatch.delenv("CYCLING_COACH_GARMIN_MCP", raising=False)
+    monkeypatch.setattr("cycling_mcp.web.chat.GARMIN_MCP_DEFAULT", Path("/nonexistent/garmin-mcp"))
+    options = build_options(None, DAY)
+    assert "garmin" not in options.mcp_servers
+    assert list(options.allowed_tools) == list(ALLOWED_TOOLS)
+    assert "LECTURE SEULE" not in options.system_prompt
+
+
 def test_the_chat_runs_this_copy_of_the_package(tmp_path, monkeypatch):
     # The page and the coach must agree, so the coach's server cannot be whichever
     # cycling_mcp happens to be installed. Asked from another directory, with the
@@ -347,10 +391,21 @@ def test_the_chat_prompt_is_the_nutrition_skill_plus_the_date():
 
 def test_a_successful_write_asks_the_page_to_refresh():
     assert tool_result_event("log_food", '{"ok": true}', False)["refresh"] is True
+    assert tool_result_event("import_activities", '{"ok": true}', False)["refresh"] is True
     assert "refresh" not in tool_result_event("day_summary", '{"ok": true}', False)
     refused = tool_result_event("log_food", '{"ok": false, "error": "no"}', False)
     assert refused["ok"] is False and "refresh" not in refused
     assert set(WRITE_TOOLS) >= {"log_food", "log_meal", "delete_log_entry"}
+
+
+def test_a_garmin_tool_result_reads_the_transport_flag():
+    """The Garmin MCP has no `{"ok": ...}` envelope: a call that transported
+    fine must not show up as a red failure chip in the UI."""
+    event = tool_result_event("mcp__garmin__get_activities", '[{"id": 1}]', False)
+    assert event == {"type": "tool_result", "name": "get_activities", "ok": True}
+    assert tool_result_event("mcp__garmin__get_activities", "boom", True)["ok"] is False
+    # A short name keeps the cycling server's envelope reading.
+    assert tool_result_event("get_activities", '[{"id": 1}]', False)["ok"] is False
 
 
 def test_a_tool_result_wrapped_as_structured_output_is_read_through():
