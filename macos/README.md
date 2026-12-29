@@ -51,4 +51,21 @@ Other commands: `build` (compile into `build/`), `install` (copy to
 | `CuisineLauncher/ContentView.swift` | the window |
 | `CuisineLauncher/QRCode.swift` | the LAN QR code (CoreImage) |
 | `CuisineLauncher/Info.plist` | the bundle definition |
+| `CuisineLauncher/Cuisine.icns` | the app icon (green accent + the Sport tab's pulse) |
 | `scripts/build_macos.py` | the one-command build |
+| `scripts/make_icon.py` | redraws the icon (stdlib PNG writer + `sips`/`iconutil`) |
+
+## The icon and the desktop alias
+
+`Cuisine.icns` is committed, so builds need nothing but `swiftc`. To redraw it
+(the pulse line is the `#i-sport` symbol from the web app, on the app's accent
+green): `python3 scripts/make_icon.py`, then rebuild. `build_macos.py`
+regenerates it automatically if it is missing.
+
+For one-click access, put an alias on the desktop:
+
+```bash
+osascript -e 'tell application "Finder" to set d to path to desktop folder' \
+          -e 'tell application "Finder" to make new alias file at d to POSIX file "/Users/elias/Applications/Cuisine.app"'
+```
+

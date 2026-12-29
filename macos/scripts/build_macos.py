@@ -88,6 +88,11 @@ def assemble_app(binary: Path) -> Path:
     resources.mkdir(parents=True)
     shutil.copy2(binary, macos / APP_NAME)
     shutil.copy2(SOURCES_DIR / "Info.plist", contents / "Info.plist")
+    icon = SOURCES_DIR / "Cuisine.icns"
+    if not icon.exists():
+        say("no Cuisine.icns — generating it (first build only)…")
+        run([sys.executable, str(SCRIPTS_DIR / "make_icon.py")])
+    shutil.copy2(icon, resources / "Cuisine.icns")
     run(["codesign", "--force", "--sign", "-", str(APP)])
     say(f"built {APP}")
     return APP
@@ -124,6 +129,8 @@ def cmd_test() -> int:
     say("lint ok: Info.plist")
     run([sys.executable, "-m", "py_compile", str(SCRIPTS_DIR / "build_macos.py")])
     say("py_compile ok: scripts/build_macos.py")
+    run([sys.executable, "-m", "py_compile", str(SCRIPTS_DIR / "make_icon.py")])
+    say("py_compile ok: scripts/make_icon.py")
     say("== compile check ==")
     compile_binary()
     say("test pass finished.")
