@@ -30,8 +30,12 @@ WHITE = (0xFF, 0xFF, 0xFF)
 PULSE = [(3, 12), (7, 12), (9.5, 5), (14.5, 19), (17, 12), (21, 12)]
 
 
-def blend(dst: tuple[int, int, int], src: tuple[int, int, int], alpha: float) -> tuple[int, int, int]:
-    return tuple(round(d * (1 - alpha) + s * alpha) for d, s in zip(dst, src))  # type: ignore[return-value]
+def blend(
+    dst: tuple[int, int, int], src: tuple[int, int, int], alpha: float
+) -> tuple[int, int, int]:
+    # strict=True: both tuples are RGB triples by construction; a length
+    # mismatch here is a bug to hear about, not a truncation to allow.
+    return tuple(round(d * (1 - alpha) + s * alpha) for d, s in zip(dst, src, strict=True))  # type: ignore[return-value]
 
 
 def render() -> bytes:
@@ -53,12 +57,18 @@ def render() -> bytes:
     # Stroke half-width: a 24-grid stroke of 1.6 units reads well at small sizes.
     half = 1.6 / 24 * span / 2
 
-    def segment_distance(px: float, py: float, a: tuple[float, float], b: tuple[float, float]) -> float:
+    def segment_distance(
+        px: float, py: float, a: tuple[float, float], b: tuple[float, float]
+    ) -> float:
         ax, ay = a
         bx, by = b
         dx, dy = bx - ax, by - ay
         length_sq = dx * dx + dy * dy
-        t = 0.0 if length_sq == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / length_sq))
+        t = (
+            0.0
+            if length_sq == 0
+            else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / length_sq))
+        )
         cx, cy = ax + t * dx, ay + t * dy
         return ((px - cx) ** 2 + (py - cy) ** 2) ** 0.5
 
@@ -79,7 +89,13 @@ def render() -> bytes:
                 continue
             # Round caps and joins: also measure distance to the vertices.
             for vertex in points:
-                alpha = max(alpha, max(0.0, min(1.0, half + 0.5 - ((x - vertex[0]) ** 2 + (y - vertex[1]) ** 2) ** 0.5)))
+                alpha = max(
+                    alpha,
+                    max(
+                        0.0,
+                        min(1.0, half + 0.5 - ((x - vertex[0]) ** 2 + (y - vertex[1]) ** 2) ** 0.5),
+                    ),
+                )
             offset = (y * n + x) * 3
             current = (pixels[offset], pixels[offset + 1], pixels[offset + 2])
             pixels[offset : offset + 3] = bytes(blend(current, WHITE, alpha))
