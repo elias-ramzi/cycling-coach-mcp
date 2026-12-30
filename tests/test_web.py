@@ -562,3 +562,18 @@ def test_the_sport_tab_is_served(client):
         assert response.status_code == 200, asset
     shell = client.get("/sw.js").text
     assert "js/views/sport.js" in shell and "js/views/sport.css" in shell
+
+
+def test_the_tab_bar_sport_first_and_journal_combines_day_and_week(client):
+    """Sport leads the bar; Jour and Semaine share one Journal tab with a switch.
+
+    Pins the two layout decisions so a later redesign cannot quietly undo them.
+    """
+    page = client.get("/").text
+    nav = re.search(r'<nav class="nav".*?</nav>', page, re.S).group(0)
+    assert re.findall(r'data-route="([^"]+)"', nav) == ["sport", "journal", "aliments"]
+    assert 'data-route="semaine"' not in nav
+    switch = re.search(r'<nav class="segmented".*?</nav>', page, re.S).group(0)
+    assert re.findall(r'data-side="([^"]+)"', switch) == ["aujourdhui", "semaine"]
+    # Both sides keep their own section and renderer.
+    assert 'data-view="aujourdhui"' in page and 'data-view="semaine"' in page

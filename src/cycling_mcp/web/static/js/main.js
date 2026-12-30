@@ -11,6 +11,9 @@ import { initChat } from "./chat.js";
 
 const VIEWS = { aujourdhui: renderToday, semaine: renderWeek, aliments: renderFoods, sport: renderSport };
 
+/** Which tab of the bar each view belongs to: Jour and Semaine share the Journal tab. */
+const TAB_OF = { sport: "sport", aujourdhui: "journal", semaine: "journal", aliments: "aliments" };
+
 /**
  * App state shared by the views. `date` is the day being looked at and `week`
  * the Monday of the week being looked at: browsing weeks must not move the day.
@@ -46,8 +49,17 @@ export function navigate(view, { first = false } = {}) {
   const update = async () => {
     for (const section of document.querySelectorAll("[data-view]")) section.hidden = section.dataset.view !== view;
     for (const link of document.querySelectorAll("[data-route]")) {
-      if (link.dataset.route === view) link.setAttribute("aria-current", "page");
+      if (link.dataset.route === TAB_OF[view]) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
+    }
+    // The Jour/Semaine switch lives inside the Journal tab: shown only there,
+    // with the current side marked. Its links are real anchors, so the hash
+    // router above does the navigating.
+    const sw = document.querySelector("[data-journal-switch]");
+    sw.hidden = TAB_OF[view] !== "journal";
+    for (const side of sw.querySelectorAll("[data-side]")) {
+      if (side.dataset.side === view) side.setAttribute("aria-current", "true");
+      else side.removeAttribute("aria-current");
     }
     const changed = state.view !== view;
     state.view = view;

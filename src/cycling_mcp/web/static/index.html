@@ -38,13 +38,20 @@
        a tab bar is for navigation, not actions. Bottom on a phone, top on a
        wide screen, where items switch to icon-beside-label. -->
   <nav class="nav" aria-label="Sections">
-    <a href="#/aujourdhui" data-route="aujourdhui"><svg class="icon" aria-hidden="true"><use href="#i-day"/></svg>Jour</a>
-    <a href="#/semaine" data-route="semaine"><svg class="icon" aria-hidden="true"><use href="#i-week"/></svg>Semaine</a>
-    <a href="#/aliments" data-route="aliments"><svg class="icon" aria-hidden="true"><use href="#i-foods"/></svg>Aliments</a>
     <a href="#/sport" data-route="sport"><svg class="icon" aria-hidden="true"><use href="#i-sport"/></svg>Sport</a>
+    <a href="#/aujourdhui" data-route="journal"><svg class="icon" aria-hidden="true"><use href="#i-day"/></svg>Journal</a>
+    <a href="#/aliments" data-route="aliments"><svg class="icon" aria-hidden="true"><use href="#i-foods"/></svg>Aliments</a>
   </nav>
 
   <main id="main">
+    <!-- The Jour/Semaine switch inside the combined Journal tab. Real links,
+         so the hash router drives it like any other navigation; main.js shows
+         it only while the Journal tab is active and marks the current side. -->
+    <nav class="segmented" aria-label="Jour ou semaine" data-journal-switch hidden>
+      <a href="#/aujourdhui" data-side="aujourdhui" aria-current="true">Jour</a>
+      <a href="#/semaine" data-side="semaine">Semaine</a>
+    </nav>
+
     <section data-view="aujourdhui" aria-labelledby="h-aujourdhui" hidden>
       <header class="view-header">
         <button type="button" class="icon-button" data-day-step="-1" aria-label="Jour précédent"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>

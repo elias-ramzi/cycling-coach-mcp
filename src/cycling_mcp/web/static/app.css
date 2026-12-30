@@ -290,6 +290,30 @@
     .nav :is(a, button) .icon { inline-size: 1.25rem; block-size: 1.25rem; }
     .nav a[aria-current="page"] { background: var(--color-accent-soft); }
   }
+
+  /* The Jour/Semaine switch inside the combined Journal tab: a pill group at
+     the top of the content, thumb-sized. Hidden outside that tab — the hidden
+     attribute wins through the base layer's !important rule. */
+  .segmented {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-3) 0;
+  }
+  .segmented a {
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--color-fill);
+    color: var(--color-label-2);
+    font-size: var(--text-subhead);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .segmented a[aria-current="true"] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+    font-weight: 650;
+  }
 }
 
 @layer components {
