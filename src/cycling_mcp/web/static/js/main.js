@@ -18,7 +18,10 @@ const TAB_OF = { sport: "sport", aujourdhui: "journal", semaine: "journal", alim
  * App state shared by the views. `date` is the day being looked at and `week`
  * the Monday of the week being looked at: browsing weeks must not move the day.
  */
-export const state = { date: todayIso(), week: mondayOf(todayIso()), view: "aujourdhui" };
+// The app opens on Sport: the bar leads with it and the training log is the
+// center of gravity now. The Journal tab is one tap away, and #/aujourdhui
+// still deep-links into it.
+export const state = { date: todayIso(), week: mondayOf(todayIso()), view: "sport" };
 /** The day "today" meant when the page last looked. See initDateNav. */
 let calendarDay = todayIso();
 
@@ -45,7 +48,7 @@ export async function refresh() {
 
 /** Show a view. `first` is the page load: no animation, which would hold the day back, and no focus move. */
 export function navigate(view, { first = false } = {}) {
-  if (!VIEWS[view]) view = "aujourdhui";
+  if (!VIEWS[view]) view = "sport";
   const update = async () => {
     for (const section of document.querySelectorAll("[data-view]")) section.hidden = section.dataset.view !== view;
     for (const link of document.querySelectorAll("[data-route]")) {
@@ -87,7 +90,7 @@ export function navigate(view, { first = false } = {}) {
 }
 
 function routeFromHash() {
-  return location.hash.replace(/^#\/?/, "").split("?")[0] || "aujourdhui";
+  return location.hash.replace(/^#\/?/, "").split("?")[0] || "sport";
 }
 
 function initDateNav() {
