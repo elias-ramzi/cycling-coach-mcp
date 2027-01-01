@@ -105,3 +105,42 @@
 .sport-badge-cycling { background: var(--color-accent-soft, #e4f0e9); color: var(--color-accent-text, #1f6b4a); }
 .sport-badge-running { background: var(--color-notice, #fbf0dc); color: var(--color-kcal, #c25a1f); }
 .sport-badge-swimming { background: var(--color-fill-strong, rgb(120 120 128 / 0.2)); color: var(--color-protein, #2c6fc7); }
+.sport-badge-skiing { background: var(--color-fill-strong, rgb(120 120 128 / 0.2)); color: var(--color-label, #000000); }
+
+/* ---- Période (the window selector) -------------------------------------- */
+
+.sport-window-custom {
+  display: flex;
+  gap: var(--space-2, 0.5rem);
+  flex-wrap: wrap;
+  align-items: end;
+  margin-block-start: var(--space-2, 0.5rem);
+}
+.sport-window-custom .field { flex: 1 1 8rem; }
+.sport-window-apply { flex: none; }
+.sport-window .form-error { margin-block: var(--space-1, 0.25rem) 0; }
+
+/* ---- Statistiques ------------------------------------------------------- */
+
+.sport-stats-list { list-style: none; margin: var(--space-2, 0.5rem) 0 0; padding: 0; }
+.sport-stat-row {
+  padding: var(--space-2, 0.5rem) 0;
+  border-block-start: 1px solid var(--color-separator, rgb(60 60 67 / 0.29));
+}
+.sport-stat-row:first-child { border-block-start: none; }
+.sport-stat-partial { font-size: var(--text-footnote, 0.8125rem); margin: var(--space-1, 0.25rem) 0 0; }
+
+/* ---- Charts -------------------------------------------------------------- */
+
+.sport-chart { margin: var(--space-2, 0.5rem) 0 0; }
+.sport-chart-line { height: 4.5rem; }
+.sport-chart-dates {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+  font-size: var(--text-footnote, 0.8125rem);
+  margin-block-start: var(--space-1, 0.25rem);
+}
+.sport-bars { height: 4.5rem; }
+.sport-bar { fill: var(--color-accent, #1f6b4a); }
+.sport-bar-unscored { fill: var(--color-kcal, #c25a1f); }

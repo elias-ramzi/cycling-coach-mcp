@@ -437,6 +437,22 @@ def test_running_variants_land_in_running(type_key):
     assert sport_family(type_key) == "running"
 
 
+@pytest.mark.parametrize(
+    "type_key",
+    ["backcountry_skiing", "backcountry_skiing_snowboarding_ws", "ski_touring"],
+)
+def test_backcountry_skiing_lands_in_skiing(type_key):
+    """Ski touring is winter training, not an 'other' nobody can filter on.
+    Keys verified against Garmin's own activity-type list."""
+    assert sport_family(type_key) == "skiing"
+
+
+def test_resort_skiing_is_not_the_backcountry_family():
+    """The boundary is deliberate: a lift-served day is not the training the
+    skiing family exists to count. Widen the markers only as a deliberate act."""
+    assert sport_family("resort_skiing") == "other"
+
+
 def test_an_unknown_sport_is_other_not_a_crash():
     assert sport_family("underwater_basket_weaving") == "other"
     assert sport_family(None) == "other"

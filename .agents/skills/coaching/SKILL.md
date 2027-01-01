@@ -42,7 +42,7 @@ training gets here because you fetched it from the Garmin MCP and passed it in.
 Pass those payloads **unchanged** — see step 1.
 
 **The server is multi-sport.** Every activity carries a `sport` family
-(`cycling`, `running`, `swimming`, `other`) from its Garmin type. Each family
+(`cycling`, `running`, `swimming`, `skiing`, `other`) from its Garmin type. Each family
 is scored against its own thresholds, resolved on the activity's own date:
 
 | Sport | Thresholds | Load method | Zones tool |

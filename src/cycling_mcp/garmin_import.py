@@ -38,6 +38,11 @@ from .training import PLACEHOLDER_ZERO_FIELDS, _positive
 _CYCLING_MARKERS = ("cycling", "biking", "bike", "ride")
 _RUNNING_MARKERS = ("running", "run")
 _SWIMMING_MARKERS = ("swimming", "swim")
+# Real keys from Garmin's own activity-type list (get_activity_types):
+# "backcountry_skiing" and its wearable variant "..._ws" both contain the
+# marker. Resort and cross-country keys deliberately stay out — a lift-served
+# day is not the training this family exists to count.
+_SKIING_MARKERS = ("backcountry_skiing", "ski_touring")
 
 # Fields read straight off the activity, in the order they are looked for. The
 # first key present wins; each is a real name seen in Garmin MCP output.
@@ -628,7 +633,7 @@ def local_date_of(row: dict) -> str:
 
 
 def sport_family(type_key: str | None) -> str:
-    """The family a Garmin activity type belongs to: cycling, running, swimming, other.
+    """The family a Garmin activity type belongs to: cycling, running, swimming, skiing, other.
 
     Matching is on substrings of the raw key, so a type Garmin adds later
     ("gravel_cycling", "e_bike_fitness") lands in the right family without a
@@ -642,6 +647,7 @@ def sport_family(type_key: str | None) -> str:
         (_SWIMMING_MARKERS, "swimming"),
         (_CYCLING_MARKERS, "cycling"),
         (_RUNNING_MARKERS, "running"),
+        (_SKIING_MARKERS, "skiing"),
     ):
         if any(marker in key for marker in markers):
             return family

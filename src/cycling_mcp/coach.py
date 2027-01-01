@@ -241,7 +241,7 @@ FTP_METHODS = (
     "other",
 )
 HR_METHODS = ("stated", "lab_test", "field_test", "garmin_profile", "estimated", "other")
-SPORTS = ("cycling", "running", "swimming", "other")
+SPORTS = ("cycling", "running", "swimming", "skiing", "other")
 RUNNING_METHODS = (
     "stated",
     "lab_test",
@@ -2896,7 +2896,7 @@ def list_activities(
     """Stored activities in a date range, newest first, with computed load.
 
     Dates are `local_date` — the day the athlete rode, not the UTC day. `sport`
-    filters on the family ("cycling", "running", "swimming", "other"), which
+    filters on the family ("cycling", "running", "swimming", "skiing", "other"), which
     deliberately catches every indoor and virtual sub-type; the device's own
     key is in `sub_sport`.
 
@@ -2978,6 +2978,95 @@ def list_activities(
         result["total_tss"] = None
     result.update(_unknown_sport_note(unknown_sport))
     return result
+
+
+def sport_stats(start: str, end: str, athlete_id: int = DEFAULT_ATHLETE_ID) -> dict:
+    """Per-sport totals over a date window — the server does the adding.
+
+    The web view must never sum rows itself (a plausible total nobody checks
+    is worse than none), so the window's arithmetic lives here: each sport
+    family's sessions, distance, duration and elevation, plus the load
+    aggregates `_aggregate_load` already guarantees — a null TSS is never
+    folded to zero, and power, pace and heart-rate methods stay apart.
+
+    A field is summed over the rows that carry it; the rows missing it are
+    counted in `*_missing` rather than folded into the total, and a field no
+    row carries comes back None, not 0 — "0 km" would read as measured.
+    `daily` gives the window's load per calendar day for the chart: rest days
+    simply do not appear, and a day's `unscored` counts the activities that
+    could not be scored, so a flat bar is never mistaken for a rest day.
+
+    `start` and `end` are required and `start` must not be after `end`: an
+    inverted window would otherwise answer "no training" about a range nobody
+    meant to ask about.
+    """
+    first = parse_date(start, "start")
+    last = parse_date(end, "end")
+    if first > last:
+        raise CoachError(f"start ({start}) is after end ({end})")
+
+    families: dict[str, dict] = {}
+    daily: dict[str, dict] = {}
+    entries: list[dict] = []
+    with open_db() as conn:
+        history = History(conn, athlete_id)
+        rows = conn.execute(
+            f"SELECT {_ACTIVITY_SELECT} FROM activities WHERE athlete_id = ? "
+            f"AND local_date >= ? AND local_date <= ? ORDER BY local_date, id",
+            (athlete_id, first.isoformat(), last.isoformat()),
+        ).fetchall()
+        for row in rows:
+            activity = _dict(row) or {}
+            load = _activity_load(history, activity)
+            entry = {"load": load.as_dict()}
+            entries.append(entry)
+
+            family = activity.get("sport") or "unknown"
+            bucket = families.setdefault(
+                family, {"count": 0, "distance": [], "duration": [], "elevation": [], "entries": []}
+            )
+            bucket["count"] += 1
+            bucket["entries"].append(entry)
+            for key, field in (
+                ("distance", "distance_m"),
+                ("duration", "duration_s"),
+                ("elevation", "elevation_gain_m"),
+            ):
+                value = activity.get(field)
+                if value is not None:
+                    bucket[key].append(float(value))
+
+            slot = daily.setdefault(activity["local_date"], {"tss": 0.0, "unscored": 0})
+            if load.tss is None:
+                slot["unscored"] += 1
+            else:
+                slot["tss"] += load.tss
+
+    by_sport: dict[str, dict] = {}
+    for family, bucket in families.items():
+        count = bucket["count"]
+        stats: dict[str, Any] = {"count": count}
+        for out_key, missing_key, values in (
+            ("distance_m", "distance_missing", bucket["distance"]),
+            ("duration_s", "duration_missing", bucket["duration"]),
+            ("elevation_gain_m", "elevation_missing", bucket["elevation"]),
+        ):
+            stats[out_key] = round(sum(values), 1) if values else None
+            stats[missing_key] = count - len(values)
+        stats.update(_aggregate_load(bucket["entries"]))
+        by_sport[family] = stats
+
+    return {
+        "start": start,
+        "end": end,
+        "count": len(rows),
+        **_aggregate_load(entries),
+        "by_sport": by_sport,
+        "daily": [
+            {"date": day, "tss": round(slot["tss"], 1), "unscored": slot["unscored"]}
+            for day, slot in sorted(daily.items())
+        ],
+    }
 
 
 def link_activity(

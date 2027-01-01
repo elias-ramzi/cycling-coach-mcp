@@ -56,6 +56,7 @@ OPERATIONS: dict[str, Callable[..., dict]] = {
     # Sport: the training log, form and objectives. Reads only — writing the
     # plan is the coach chat's job, in front of the athlete.
     "list_activities": coach.list_activities,
+    "sport_stats": coach.sport_stats,
     "get_form": coach.get_form,
     "compute_load": coach.compute_load,
     "list_events": coach.list_events,

@@ -5801,3 +5801,101 @@ def test_a_failed_lap_projection_rolls_the_replace_back(monkeypatch, failing):
     )
     assert result["stored_laps"] == 3
     assert _lap_count(activity_id) == 3
+
+
+# ---- sport_stats: the window's arithmetic lives on the server --------------
+
+STATS_RUN = {
+    "activityId": 5002,
+    "activityName": "Morning 10k",
+    "activityType": {"typeKey": "road_running"},
+    "startTimeLocal": "2026-07-06 07:00:00",
+    "startTimeGMT": "2026-07-06 05:00:00",
+    "duration": 3000.0,
+    "distance": 10000.0,
+    "averageHR": 155,
+}
+
+
+def test_sport_stats_totals_each_sport_over_the_window():
+    coach.log_ftp(value_watts=266, effective_date="2026-06-01")
+    coach.import_activities([RIDE])  # cycling, 2026-07-05, NP 198 → TSS ≈ 64.6
+    coach.import_activities([STATS_RUN])  # running, HR only, no threshold → unscored
+
+    stats = coach.sport_stats(start="2026-07-01", end="2026-07-31")
+
+    assert stats["count"] == 2
+    assert stats["scored"] == 1 and stats["unscored"] == 1
+    assert stats["total_tss"] == pytest.approx(64.6, abs=0.05)
+
+    ride = stats["by_sport"]["cycling"]
+    assert ride["count"] == 1
+    assert ride["distance_m"] == 42000.0 and ride["distance_missing"] == 0
+    assert ride["duration_s"] == 4200.0 and ride["duration_missing"] == 0
+    assert ride["elevation_gain_m"] == 120.0 and ride["elevation_missing"] == 0
+    assert ride["total_tss"] == pytest.approx(64.6, abs=0.05)
+    assert ride["by_method"] == {"power": 1}
+
+    run = stats["by_sport"]["running"]
+    assert run["count"] == 1 and run["distance_m"] == 10000.0
+    # _aggregate_load's contract: the total reads 0 only next to scored=0 and
+    # unscored=1 — the counts say what the number is made of.
+    assert run["total_tss"] == 0.0 and run["scored"] == 0 and run["unscored"] == 1
+    assert run["by_method"] == {"none": 1}
+
+    # The daily series drives the load chart: the scored ride on its day, the
+    # unscored run counted rather than folded into a zero.
+    assert stats["daily"] == [
+        {"date": "2026-07-05", "tss": pytest.approx(64.6, abs=0.05), "unscored": 0},
+        {"date": "2026-07-06", "tss": 0.0, "unscored": 1},
+    ]
+
+
+def test_sport_stats_window_filters_and_an_inverted_window_is_refused():
+    coach.log_ftp(value_watts=266, effective_date="2026-06-01")
+    coach.import_activities([RIDE])  # 2026-07-05
+
+    empty = coach.sport_stats(start="2026-08-01", end="2026-08-31")
+    assert empty["count"] == 0 and empty["by_sport"] == {} and empty["daily"] == []
+
+    with pytest.raises(coach.CoachError, match="after end"):
+        coach.sport_stats(start="2026-08-31", end="2026-08-01")
+
+
+def test_sport_stats_missing_fields_are_counted_not_folded():
+    """A field no row carries comes back None with a missing count — never a
+    0 that reads as measured."""
+    coach.import_activities([THIN_RIDE])  # duration + HR only: no distance, no elevation
+
+    stats = coach.sport_stats(start="2026-07-01", end="2026-07-31")
+    ride = stats["by_sport"]["cycling"]
+    assert ride["distance_m"] is None and ride["distance_missing"] == 1
+    assert ride["elevation_gain_m"] is None and ride["elevation_missing"] == 1
+    assert ride["duration_s"] == 3600.0 and ride["duration_missing"] == 0
+
+
+SKI_TOUR = {
+    "activityId": 5003,
+    "activityName": "Ski de rando — sommet",
+    "activityType": {"typeKey": "backcountry_skiing"},
+    "startTimeLocal": "2026-07-07 07:00:00",
+    "startTimeGMT": "2026-07-07 05:00:00",
+    "duration": 14400.0,
+    "distance": 12000.0,
+    "elevationGain": 1200.0,
+    "averageHR": 142,
+}
+
+
+def test_backcountry_skiing_is_detected_stored_filtered_and_counted():
+    coach.import_activities([SKI_TOUR])
+
+    stats = coach.sport_stats(start="2026-07-01", end="2026-07-31")
+    ski = stats["by_sport"]["skiing"]
+    assert ski["count"] == 1
+    assert ski["distance_m"] == 12000.0 and ski["elevation_gain_m"] == 1200.0
+    assert ski["duration_s"] == 14400.0
+
+    filtered = coach.list_activities(start="2026-07-01", end="2026-07-31", sport="skiing")
+    assert filtered["count"] == 1
+    assert filtered["activities"][0]["sub_sport"] == "backcountry_skiing"

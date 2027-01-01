@@ -488,7 +488,7 @@ RUN = {
 
 
 def test_sport_operations_read_the_coach_layer(client, athlete):
-    """The Sport tab's four calls answer over the same RPC route as nutrition,
+    """The Sport tab's calls answer over the same RPC route as nutrition,
     each in the `{ok: ...}` shape the page's api() helper reads."""
     coach.log_running_threshold(threshold_pace_s_per_km=300.0, effective_date="2026-01-01")
     coach.import_activities([RUN])
@@ -497,6 +497,11 @@ def test_sport_operations_read_the_coach_layer(client, athlete):
     status, activities = op(client, "list_activities", start="2026-08-01", end="2026-08-31")
     assert status == 200 and activities["ok"] and activities["count"] == 1
     assert activities["activities"][0]["sport"] == "running"
+
+    status, stats = op(client, "sport_stats", start="2026-08-01", end="2026-08-31")
+    assert status == 200 and stats["ok"] and stats["count"] == 1
+    assert stats["by_sport"]["running"]["distance_m"] == 10000.0
+    assert stats["daily"] and stats["daily"][0]["date"] == "2026-08-20"
 
     status, form = op(client, "get_form", start="2026-08-01", end="2026-08-31")
     assert status == 200 and form["ok"] and form["methods"] == {"pace": 1}
@@ -519,6 +524,7 @@ def test_sport_operations_refuse_the_athlete_id(client, athlete):
     file it reads — the app serves one athlete."""
     for operation, body in (
         ("list_activities", {}),
+        ("sport_stats", {"start": "2026-08-01", "end": "2026-08-31"}),
         ("get_form", {"start": "2026-08-01", "end": "2026-08-31"}),
         ("compute_load", {}),
         ("list_events", {}),
@@ -562,6 +568,15 @@ def test_the_sport_tab_is_served(client):
         assert response.status_code == 200, asset
     shell = client.get("/sw.js").text
     assert "js/views/sport.js" in shell and "js/views/sport.css" in shell
+
+
+def test_the_sport_view_uses_the_windowed_operations(client):
+    """The view calls the windowed operations the app actually routes — a view
+    calling an unrouted operation would fail silently in the browser."""
+    view = client.get("/js/views/sport.js").text
+    assert "sport_stats" in view
+    assert "cuisine.sport.window" in view
+    assert 'api("get_form"' in view and 'api("list_activities"' in view
 
 
 def test_the_tab_bar_sport_first_and_journal_combines_day_and_week(client):
